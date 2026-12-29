@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { getGlyph } from '../src/data/glyphs.ts'
-import { ENGLISH, PHRASES } from '../src/data/phrases.ts'
+import { ENGLISH, PHRASES, type Phrase } from '../src/data/phrases.ts'
 import { phrase, syllables } from '../src/practice/input-text.ts'
 
 /** 문구모음.md의 한글 표. 테마는 바로 위의 ### 제목, 칸은 번호·단계·문구·출처·쓰기 포인트 */
@@ -17,12 +17,31 @@ function collection() {
 }
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)
 
+const pick = ({ id, level, theme, text }: { id: string; level: string; theme: string; text: string }) => ({ id, level, theme, text })
+
 test('문구모음의 한글 문구와 글자 하나 다르지 않다', () => {
-  expect([...PHRASES].sort(byId)).toEqual(collection().sort(byId))
+  const original = collection().sort(byId)
+  const ids = new Set(original.map(p => p.id))
+  expect(PHRASES.filter(p => ids.has(p.id)).map(pick).sort(byId)).toEqual(original)
 })
-test('길이별로 낱말 100, 문장 100, 짧은 글 40', () => {
-  const count = (level: string) => PHRASES.filter(p => p.level === level).length
-  expect([count('word'), count('sentence'), count('passage')]).toEqual([100, 100, 40])
+const counts = (list: Phrase[]) => (['child', 'elementary', 'secondary', 'adult'] as const).map(audience =>
+  (['word', 'sentence', 'passage'] as const).map(level => list.filter(p => p.audience === audience && p.level === level).length))
+
+test('한글은 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
+  expect(counts(PHRASES)).toEqual(Array(4).fill([60, 60, 20]))
+})
+
+test('영어는 단계마다 낱말 30, 문장 30, 짧은 글 10', () => {
+  expect(counts(ENGLISH)).toEqual(Array(4).fill([30, 30, 10]))
+})
+
+test('모든 글에 뜻, 낱말 풀이, 문법이 있다', () => {
+  for (const p of [...PHRASES, ...ENGLISH]) {
+    expect(p.meaning, p.id).toBeTruthy()
+    expect(p.grammar, p.id).toBeTruthy()
+    expect(p.words.length, p.id).toBeGreaterThan(0)
+    for (const [word, note] of p.words) expect(word && note, p.id).toBeTruthy()
+  }
 })
 test('번호와 글은 겹치지 않는다', () => {
   expect(new Set(PHRASES.map(p => p.id)).size).toBe(PHRASES.length)
@@ -82,8 +101,9 @@ function englishCollection() {
 }
 
 test('영어 문구도 문구모음과 같고 뜻이 붙는다', () => {
-  expect(ENGLISH).toEqual(englishCollection())
-  const count = (level: string) => ENGLISH.filter(p => p.level === level).length
-  expect([count('word'), count('sentence'), count('passage')]).toEqual([6, 10, 8])
-  expect(ENGLISH.every(p => p.theme && p.meaning && /^[ -~]+$/.test(p.text))).toBe(true)
+  const original = englishCollection()
+  const ids = new Set(original.map(p => p.id))
+  expect(ENGLISH.filter(p => ids.has(p.id)).map(p => ({ ...pick(p), meaning: p.meaning }))).toEqual(original)
+  expect(ENGLISH.every(p => p.theme && /^[ -~]+$/.test(p.text))).toBe(true)
+  expect(new Set(ENGLISH.map(p => p.text)).size).toBe(ENGLISH.length)
 })

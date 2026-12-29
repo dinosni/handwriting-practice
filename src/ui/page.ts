@@ -14,6 +14,7 @@ import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
 import { drawTemplate } from './guide.ts'
 import { englishPaper, koreanPaper, type Mark, type Size } from './paper.ts'
+import { learnPopup, type Lesson } from './learn-popup.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
 const MODES: [Mode, string][] = [['trace', '따라 쓰기'], ['copy', '보고 쓰기'], ['blank', '혼자 쓰기']]
@@ -25,6 +26,8 @@ export type PageOptions = {
   lang: 'ko' | 'en'
   /** 글 아래에 덧붙일 말(영어 문구의 뜻) */
   note?: string
+  /** 배우기 카드에 보여줄 것. 고른 문구에만 있다 */
+  learn?: Lesson
   session: Session
   store: ReturnType<typeof createStore>
   /** 시험 모드에서 획을 모을 때만 */
@@ -35,7 +38,7 @@ export type PageOptions = {
 }
 
 /** 화면을 만들어 root에 붙이고, 떠날 때 부를 정리 함수를 돌려준다 */
-export function pageScreen(root: HTMLElement, { text, lang, note, session, store, testing, lesson, onExit }: PageOptions): () => void {
+export function pageScreen(root: HTMLElement, { text, lang, note, learn, session, store, testing, lesson, onExit }: PageOptions): () => void {
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
@@ -60,7 +63,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
   let everDone = lesson?.done ?? false
   let selected: number | null = null
   let notice = ''
-  let popup: ReturnType<typeof strokesPopup> | null = null
+  let popup: { node: HTMLElement; stop(): void } | null = null
   let hidden = false
   let peek = 0
   let gesture = 0
@@ -297,10 +300,15 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
   }
 
   function openPopup() {
-    popup = strokesPopup(text, () => {
-      popup?.node.remove()
-      popup = null
-    })
+    popup = strokesPopup(text, closePopup)
+    root.append(popup.node)
+  }
+  function closePopup() {
+    popup?.node.remove()
+    popup = null
+  }
+  function openLearn() {
+    popup = learnPopup(text, learn!, closePopup)
     root.append(popup.node)
   }
 
@@ -499,6 +507,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
       }
       pager.append(turn('◀', page - 1), h('span', {}, `${page + 1} / ${pages.length}쪽`), turn('▶', page + 1))
     }
+    if (learn) pager.append(button('배우기', openLearn))
     if (lesson) pager.append(button(everDone ? '완료 해제' : '완료 표시', toggleDone), button('다른 글', lesson.next))
     renderSource()
     renderMessage()

@@ -36,7 +36,7 @@ export function startApp(root: HTMLElement) {
   const typed = { ko: '', en: '' }
   // 시험 모드는 한글 획 채점만 잰다
   const lang = () => (testing ? 'ko' : store.settings().lang)
-  const phrases = () => (lang() === 'en' ? ENGLISH : PHRASES)
+  const phrases = () => (lang() === 'en' ? ENGLISH : PHRASES).filter(p => p.audience === store.settings().audience)
   // 글 직접 고르기를 펼쳐 두었는가, 목록에 한 번 보여줄 말
   let browsing = false
   const openLengths = new Set<PhraseLevel>()
@@ -152,8 +152,8 @@ export function startApp(root: HTMLElement) {
             ...pool.map(p =>
               h('button', { type: 'button', onclick: () => open(p.text, p), className: done.has(p.id) ? 'done' : '' },
                 h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme),
-                h('span', {}, p.meaning ? p.text : p.text + star(p.text)),
-                p.meaning ? h('small', {}, p.meaning) : null))))
+                h('span', {}, lang() === 'en' ? p.text : p.text + star(p.text)),
+                lang() === 'en' ? h('small', {}, p.meaning) : null))))
         group.ontoggle = () => (group.open ? openLengths.add(length) : openLengths.delete(length))
         return group
       }))
@@ -205,7 +205,8 @@ export function startApp(root: HTMLElement) {
     leave = pageScreen(root, {
       text,
       lang: lang(),
-      note: source?.meaning,
+      note: lang() === 'en' ? source?.meaning : undefined,
+      learn: testing ? undefined : source,
       session,
       store,
       testing: testing ? { tester, recorder, label: () => label, setLabel: next => (label = next) } : null,

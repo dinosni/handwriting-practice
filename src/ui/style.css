@@ -88,3 +88,10 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 /* 굵기 미리보기: 점이 커져도 버튼이 밀리지 않게 자리를 고정한다 */
 .nib { display: flex; flex: none; width: 16px; justify-content: center; align-items: center; }
 .nib i { display: block; border-radius: 50%; }
+
+.learn { align-items: stretch; width: 440px; text-align: left; line-height: 1.6; word-break: keep-all; }
+.learn h2 { margin: 0; font-size: 1.2rem; }
+.learn h3 { margin: 12px 0 2px; font-size: 0.9rem; color: #1b2a6b; }
+.learn p, .learn ul { margin: 0; }
+.learn ul { padding-left: 18px; }
+.learn button { align-self: center; margin-top: 12px; }

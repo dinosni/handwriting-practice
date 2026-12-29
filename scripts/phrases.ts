@@ -1,38 +1,84 @@
-// 문구모음.md의 한글·영어 표에서 src/data/phrases.ts를 만든다. 문구는 문구모음.md에서만 고친다.
+// 문구모음.md와 학습/ 폴더에서 src/data/phrases.ts를 만든다. 문구와 설명은 이 두 곳에서만 고친다.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const LEVELS: Record<string, string> = { 1: 'word', 2: 'sentence', 3: 'passage' }
-const lines = readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/)
-const quote = (text: string) => text.replaceAll("'", "\\'")
-let theme = ''
-const entries = lines.flatMap(line => {
-  if (line.startsWith('### ')) theme = line.slice(4).trim()
-  if (!/^\| K\d{3} /.test(line)) return []
-  const [id, level, text] = line.split('|').slice(1, -1).map(c => c.trim())
-  // " / "는 시의 줄 나눔, "(중략)"은 건너뛴 곳이라 쓰지 않는다
-  const written = quote(text.replaceAll(' / ', ' ').replaceAll('(중략) ', ''))
-  return [`  { id: '${id}', level: '${LEVELS[level]}', theme: '${theme}', text: '${written}' },`]
-})
+const AUDIENCES: Record<string, string> = { 아동: 'child', 초등: 'elementary', 중고등: 'secondary', 성인: 'adult' }
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').split(/\r?\n/)
+const cellsOf = (line: string) => line.split('|').slice(1, -1).map(c => c.trim())
+const isRow = (line: string) => /^\| [KE]\d{3} /.test(line)
+// " / "는 시의 줄 나눔, "(중략)"은 건너뛴 곳이라 쓰지 않는다
+const written = (text: string) => text.replaceAll(' / ', ' ').replaceAll('(중략) ', '')
 
-// 영어 표: 앞 세 테마는 제목이 테마이고, 마지막 표는 셋째 칸이 테마다
+type Entry = { id: string; level: string; theme: string; text: string; audience?: string; meaning?: string; words?: string[][]; grammar?: string }
+const entries = new Map<string, Entry>()
+const add = (entry: Entry) => {
+  if (entries.has(entry.id)) throw new Error(`번호가 겹쳐요: ${entry.id}`)
+  entries.set(entry.id, entry)
+}
+
+// 문구모음.md: 한글 표는 번호·단계·문구, 영어 표는 앞 세 테마가 번호·단계·문구·출처·뜻, 마지막 표가 번호·단계·테마·문구·뜻
 const THEMES: Record<string, string> = { Proverbs: '속담·명언', Literature: '문학', Speeches: '연설', Daily: '일상', School: '학교', Letter: '편지', Work: '업무' }
 let heading = ''
-const english = lines.flatMap(line => {
+for (const line of read('문구모음.md')) {
   if (line.startsWith('### ')) heading = line.slice(4).trim()
-  if (!/^\| E\d{3} /.test(line)) return []
-  const cells = line.split('|').slice(1, -1).map(c => c.trim())
-  const own = heading in THEMES
+  if (!isRow(line)) continue
+  const cells = cellsOf(line)
   const [id, level] = cells
-  const text = quote(cells[own ? 2 : 3].replaceAll(' / ', ' '))
-  return [`  { id: '${id}', level: '${LEVELS[level]}', theme: '${THEMES[own ? heading : cells[2]]}', text: '${text}', meaning: '${quote(cells[4])}' },`]
+  if (id.startsWith('K')) add({ id, level: LEVELS[level], theme: heading, text: written(cells[2]) })
+  else {
+    const own = heading in THEMES
+    add({ id, level: LEVELS[level], theme: THEMES[own ? heading : cells[2]], text: written(cells[own ? 2 : 3]), meaning: cells[4] })
+  }
+}
+
+/** "낱말=풀이; 낱말=풀이" */
+const wordList = (cell: string) => cell.split(';').map(pair => {
+  const at = pair.indexOf('=')
+  if (at < 1) throw new Error(`"낱말=풀이" 꼴이 아니에요: ${pair.trim()}`)
+  return [pair.slice(0, at).trim(), pair.slice(at + 1).trim()]
 })
 
-writeFileSync(new URL('../src/data/phrases.ts', import.meta.url), `export type PhraseLevel = 'word' | 'sentence' | 'passage'
-export type Phrase = { id: string; level: PhraseLevel; theme: string; text: string; meaning?: string }
+// 학습/<언어>-<단계>.md: 문구모음의 글에는 번호·뜻·낱말·문법, 새 글에는 번호·길이·테마·문구·뜻·낱말·문법
+for (const language of ['한글', '영어']) {
+  for (const [name, audience] of Object.entries(AUDIENCES)) {
+    const file = `학습/${language}-${name}.md`
+    for (const line of read(file)) {
+      if (!isRow(line)) continue
+      const cells = cellsOf(line)
+      const id = cells[0]
+      const fail = (why: string) => { throw new Error(`${file} ${id}: ${why}`) }
+      if (cells.length === 4) {
+        const entry = entries.get(id) ?? fail('문구모음에 없는 번호')
+        if (entry.audience) fail('이미 다른 단계에 있음')
+        const [, meaning, words, grammar] = cells
+        Object.assign(entry, { audience, meaning: meaning === '-' ? entry.meaning : meaning, words: wordList(words), grammar })
+      } else if (cells.length === 7) {
+        const [, level, theme, text, meaning, words, grammar] = cells
+        add({ id, level: LEVELS[level], theme, text: written(text), audience, meaning, words: wordList(words), grammar })
+      } else fail(`칸이 ${cells.length}개`)
+    }
+  }
+}
 
-/** 문구모음.md의 한글 문구. scripts/phrases.ts로 만들므로 직접 고치지 않는다. */
+const quote = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
+const source = (e: Entry) => {
+  if (!e.audience || !e.meaning || !e.words || !e.grammar) throw new Error(`${e.id}: 단계나 설명이 없어요`)
+  const words = e.words.map(pair => `[${pair.map(quote).join(', ')}]`).join(', ')
+  return `  { id: ${quote(e.id)}, level: ${quote(e.level)}, audience: ${quote(e.audience)}, theme: ${quote(e.theme)}, text: ${quote(e.text)}, meaning: ${quote(e.meaning)}, words: [${words}], grammar: ${quote(e.grammar)} },`
+}
+const all = [...entries.values()].sort((a, b) => a.id.localeCompare(b.id))
+const korean = all.filter(e => e.id.startsWith('K')).map(source)
+const english = all.filter(e => e.id.startsWith('E')).map(source)
+
+writeFileSync(new URL('../src/data/phrases.ts', import.meta.url), `import type { Audience } from '../audience.ts'
+
+export type PhraseLevel = 'word' | 'sentence' | 'passage'
+/** level은 길이, audience는 단계. meaning·words·grammar는 배우기 카드에 나온다 */
+export type Phrase = { id: string; level: PhraseLevel; audience: Audience; theme: string; text: string; meaning: string; words: [string, string][]; grammar: string }
+
+/** scripts/phrases.ts로 만들므로 직접 고치지 않는다. */
 export const PHRASES: Phrase[] = [
-${entries.join('\n')}
+${korean.join('\n')}
 ]
 
 /** 영어 문구. meaning은 우리말 뜻 */
@@ -40,4 +86,4 @@ export const ENGLISH: Phrase[] = [
 ${english.join('\n')}
 ]
 `)
-console.log(`한글 ${entries.length}개, 영어 ${english.length}개`)
+console.log(`한글 ${korean.length}개, 영어 ${english.length}개`)
