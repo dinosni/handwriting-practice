@@ -1,4 +1,4 @@
-import type { Mode } from './layout.ts'
+import { MAX_REPEAT, type Mode } from './layout.ts'
 
 /** 4선 노트 한 줄의 높이. 칸 = 100 기준 */
 export const ROW = 120
@@ -32,7 +32,7 @@ function flow(words: string[], { measure, space }: Measure, width: number): Plac
 function repeat(words: string[], font: Measure, width: number, lines: number, atLeast: number): string[] {
   const fits = (list: string[]) => (flow(list, font, width).at(-1)?.line ?? 0) < lines
   let out = words
-  while ((fits(out) && fits([...out, ...words])) || out.length < atLeast) out = [...out, ...words]
+  for (let n = 1; n < MAX_REPEAT && ((fits(out) && fits([...out, ...words])) || out.length < atLeast); n++) out = [...out, ...words]
   return out
 }
 

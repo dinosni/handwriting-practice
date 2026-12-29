@@ -166,3 +166,11 @@ test('판정받은 칸만 세고, 판정 뒤에 획이 달라지면 다시 받�
   ink.clear([0])
   expect(verdicts.keys()).toEqual([1])
 })
+test('넓은 종이에서도 글은 다섯 번까지만 반복하고, 남는 칸은 빈칸이다', () => {
+  for (const mode of ['trace', 'copy'] as const) {
+    const [page, ...rest] = layoutPages('가나', 13, 20, mode)
+    expect(rest).toHaveLength(0)
+    expect(page.filter(c => c.kind === 'write' && c.char === '가')).toHaveLength(5)
+    expect(page).toHaveLength(13 * 20)
+  }
+})

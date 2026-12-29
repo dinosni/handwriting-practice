@@ -71,3 +71,8 @@ test('획은 가운데가 있는 상자에 넣고, 글자가 시작하는 곳을
   // 종이 밖으로 나간 획은 가장 가까운 상자
   expect(placeInBoxes(dash(400, -30), page).box).toMatchObject({ y: 0, char: '' })
 })
+test('4선 노트에서도 글은 다섯 번까지만 반복한다', () => {
+  const [page] = lay('go up', 250, 20)
+  expect(page.filter(b => b.char === 'go')).toHaveLength(5)
+  expect(lines(page).at(-1)).toBe('·')
+})

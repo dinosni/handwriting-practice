@@ -8,6 +8,9 @@ const BLANK = 1_000_000
 
 type Placed = { line: number; col: number; char: string; key: number }
 
+/** 낱말·문장·짧은 글이 반복되는 가장 많은 횟수 */
+export const MAX_REPEAT = 5
+
 /** 빈칸을 포함한 글자열을 cols칸 줄로 흘린다. 줄 맨 앞의 띄어쓰기는 자리만 쓰고 칸은 쓰지 않는다. */
 function flow(chars: string[], cols: number): Placed[] {
   const out: Placed[] = []
@@ -27,7 +30,7 @@ function repeat(chars: string[], cols: number, lines: number, atLeast: number): 
   // 한 글자 연습은 띄어 쓰지 않고 모든 칸을 채운다
   if (chars.length === 1) return Array.from({ length: Math.max(cols * lines, atLeast) }, () => chars[0])
   let out = chars
-  while ((fits(out) && fits([...out, ' ', ...chars])) || out.length < atLeast) out = [...out, ' ', ...chars]
+  for (let n = 1; n < MAX_REPEAT && ((fits(out) && fits([...out, ' ', ...chars])) || out.length < atLeast); n++) out = [...out, ' ', ...chars]
   return out
 }
 
