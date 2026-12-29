@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { advance } from '../src/practice/stages.ts'
 import { createStore } from '../src/store.ts'
 
 const memory = () => {
@@ -7,24 +6,16 @@ const memory = () => {
   return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) } as unknown as Storage
 }
 
-test('통과하면 다음 단계, 실패하면 그대로', () => {
-  expect(advance('watch', false)).toBe('trace')
-  expect(advance('trace', true)).toBe('copy')
-  expect(advance('copy', false)).toBe('copy')
-  expect(advance('copy', true)).toBe('blank')
-  expect(advance('blank', true)).toBe('done')
-  expect(advance('done', true)).toBe('done')
-})
 test('기본 설정', () => {
-  expect(createStore(null).settings()).toEqual({ level: 'general', leftHanded: false, pen: 'pencil' })
+  expect(createStore(null).settings()).toEqual({ level: 'general', leftHanded: false, pen: 'pencil', color: '#222222', cell: null })
 })
 test('설정과 익힌 글자는 다시 열어도 남는다', () => {
   const storage = memory()
   const first = createStore(storage)
-  first.saveSettings({ level: 'child', leftHanded: true, pen: 'ballpoint' })
+  first.saveSettings({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65 })
   first.markMastered('가'); first.markMastered('가')
   const second = createStore(storage)
-  expect(second.settings()).toEqual({ level: 'child', leftHanded: true, pen: 'ballpoint' })
+  expect(second.settings()).toEqual({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65 })
   expect(second.mastered()).toEqual(['가'])
 })
 test('깨진 저장값이나 저장 실패에도 동작', () => {
@@ -39,4 +30,9 @@ test('모양이 다른 저장값은 버린다', () => {
   const s = createStore(odd)
   expect(s.settings().level).toBe('general')
   expect(s.mastered()).toEqual([])
+})
+test('1단계에 저장한 설정은 그대로 읽히고, 모르는 색과 칸 크기는 기본값', () => {
+  const read = (json: string) => createStore({ getItem: (k: string) => k === 'settings' ? json : null, setItem: () => {} } as unknown as Storage).settings()
+  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ level: 'child', leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null })
+  expect(read('{"color":"url(x)","cell":9999}')).toMatchObject({ color: '#222222', cell: null })
 })

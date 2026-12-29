@@ -2,6 +2,14 @@ import type { Point, Stroke } from '../types.ts'
 
 export type PenKind = 'pencil' | 'ballpoint'
 
+export const INK_COLORS = [
+  { name: '검정', value: '#222222' },
+  { name: '파랑', value: '#1a3fa0' },
+  { name: '빨강', value: '#c62828' },
+  { name: '초록', value: '#2e7d32' },
+  { name: '보라', value: '#6a1b9a' },
+]
+
 /** 굵기는 칸 = 100 기준. 펜은 보이는 모양만 바꾸고 채점에는 쓰지 않는다. */
 export function penStyle(kind: PenKind, p: number, tilt: number): { width: number; alpha: number; color: string } {
   if (kind === 'ballpoint') return { width: 1.2, alpha: 1, color: '#1a2a6c' }
