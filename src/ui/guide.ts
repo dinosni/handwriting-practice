@@ -57,6 +57,41 @@ export function drawGrid(ctx: CanvasRenderingContext2D, size: number) {
   ctx.restore()
 }
 
+/** 한 페이지 원고지: cell(px) 크기의 칸마다 테두리와 옅은 십자 */
+export function drawPageGrid(ctx: CanvasRenderingContext2D, cols: number, rows: number, cell: number) {
+  const width = cols * cell
+  const height = rows * cell
+  const line = Math.max(1, cell / 100)
+  ctx.save()
+  ctx.strokeStyle = '#d98c8c'
+  ctx.lineWidth = line
+  ctx.beginPath()
+  for (let col = 0; col <= cols; col++) {
+    const x = Math.min(width - line / 2, Math.max(line / 2, col * cell))
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, height)
+  }
+  for (let row = 0; row <= rows; row++) {
+    const y = Math.min(height - line / 2, Math.max(line / 2, row * cell))
+    ctx.moveTo(0, y)
+    ctx.lineTo(width, y)
+  }
+  ctx.stroke()
+  ctx.globalAlpha = 0.45
+  ctx.setLineDash([cell / 20, cell / 20])
+  ctx.beginPath()
+  for (let col = 0; col < cols; col++) {
+    ctx.moveTo((col + 0.5) * cell, 0)
+    ctx.lineTo((col + 0.5) * cell, height)
+  }
+  for (let row = 0; row < rows; row++) {
+    ctx.moveTo(0, (row + 0.5) * cell)
+    ctx.lineTo(width, (row + 0.5) * cell)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawLines(ctx: CanvasRenderingContext2D, strokes: XY[][], size: number, color: string, alpha: number) {
   const k = size / 100
   ctx.save()

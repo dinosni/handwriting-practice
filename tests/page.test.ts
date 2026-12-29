@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { getGlyph, hasGlyph } from '../src/data/glyphs.ts'
 import { gradePage, passedChars } from '../src/page/grade-page.ts'
 import { createInk, placeStroke, touches } from '../src/page/ink.ts'
-import { layoutPages, type Cell } from '../src/page/layout.ts'
+import { layoutPages, pageText, shownText, type Cell } from '../src/page/layout.ts'
 import { pageSummary } from '../src/page/summary.ts'
 import type { Stroke, XY } from '../src/types.ts'
 import { scale, shift, write } from './helpers.ts'
@@ -110,4 +110,17 @@ test('크기가 들쭉날쭉하거나 높낮이가 다르면 알려준다', () =
 })
 test('네 글자 미만이면 페이지 평가를 하지 않는다', () => {
   expect(pageSummary([written('가', s => scale(s, 0.5)), written('나')])).toEqual([])
+})
+
+test('쪽에 적힌 글을 칸에서 되살린다', () => {
+  const pages = layoutPages('가나 다라 마', 2, 2, 'trace')
+  expect(pages.map(pageText)).toEqual(['가나 다라', '마'])
+})
+
+test('글 위에 보여주는 말은 반복해 채운 칸이 아니라 원래 글이다', () => {
+  const short = layoutPages('아침 햇살', 7, 6, 'blank')
+  expect(pageText(short[0]).length).toBeGreaterThan('아침 햇살'.length)
+  expect(shownText(short, 0, '아침 햇살')).toBe('아침 햇살')
+  const long = layoutPages('가나 다라 마', 2, 2, 'trace')
+  expect(shownText(long, 1, '가나 다라 마')).toBe('마')
 })

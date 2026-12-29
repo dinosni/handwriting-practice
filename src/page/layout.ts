@@ -55,3 +55,20 @@ export function layoutPages(text: string, cols: number, rows: number, mode: Mode
     return cells
   })
 }
+
+/** 쓰는 칸에 있는 글. 자리 번호가 건너뛴 곳은 띄어쓰기다. */
+export function pageText(cells: Cell[]): string {
+  let out = ''
+  let previous = -2
+  for (const cell of cells.filter(c => c.kind === 'write' && c.char).sort((a, b) => a.key - b.key)) {
+    if (out && cell.key !== previous + 1) out += ' '
+    out += cell.char
+    previous = cell.key
+  }
+  return out
+}
+
+/** 글 위에 보여줄 말. 한 쪽에 다 들어가면 원래 글, 나뉘면 지금 쪽의 글 */
+export function shownText(pages: Cell[][], page: number, text: string): string {
+  return pages.length > 1 ? pageText(pages[page]) : text
+}
