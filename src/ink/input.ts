@@ -1,0 +1,98 @@
+import type { Point, Stroke, XY } from '../types.ts'
+
+/** x, y는 칸 좌표 */
+export type PenEvent = { id: number; type: 'pen' | 'touch' | 'mouse'; x: number; y: number; pressure: number; tiltX: number; tiltY: number; t: number }
+
+export type Session = ReturnType<typeof createSession>
+
+export function createSession() {
+  let done: Stroke[] = []
+  let active: { id: number; type: PenEvent['type']; stroke: Stroke } | null = null
+  // 펜을 한 번이라도 본 뒤의 손 터치는 손바닥으로 본다
+  let penSeen = false
+
+  const point = (e: PenEvent, previous?: Point): Point => {
+    let p = e.pressure
+    if (e.type !== 'pen' || p === 0) {
+      // 필압이 없으면 속도로 대신한다
+      const dt = previous ? e.t - previous.t : 0
+      const speed = previous && dt > 0 ? Math.hypot(e.x - previous.x, e.y - previous.y) / dt : 0
+      p = Math.min(0.8, Math.max(0.2, 0.8 - 2 * speed))
+    }
+    return { x: e.x, y: e.y, p, tilt: Math.max(Math.abs(e.tiltX), Math.abs(e.tiltY)), t: e.t }
+  }
+  const add = (e: PenEvent) => {
+    const { stroke } = active!
+    const last = stroke[stroke.length - 1]
+    if (last.x !== e.x || last.y !== e.y) stroke.push(point(e, last))
+  }
+
+  return {
+    down(e: PenEvent) {
+      if (e.type === 'pen') {
+        penSeen = true
+        if (active?.type === 'touch') active = null
+      }
+      if (active || (e.type === 'touch' && penSeen)) return
+      active = { id: e.id, type: e.type, stroke: [point(e)] }
+    },
+    move(e: PenEvent) {
+      if (e.type === 'pen') penSeen = true
+      if (active?.id === e.id) add(e)
+    },
+    up(e: PenEvent) {
+      if (active?.id !== e.id) return
+      add(e)
+      done.push(active.stroke)
+      active = null
+    },
+    cancel(e: PenEvent) {
+      if (active?.id === e.id) active = null
+    },
+    undo() {
+      done.pop()
+    },
+    clear() {
+      done = []
+      active = null
+    },
+    strokes: (): Stroke[] => [...done],
+    current: (): Stroke | null => active?.stroke ?? null,
+  }
+}
+
+export function toCell(clientX: number, clientY: number, rect: { left: number; top: number; width: number }): XY {
+  return [((clientX - rect.left) * 100) / rect.width, ((clientY - rect.top) * 100) / rect.width]
+}
+
+export function attach(canvas: HTMLCanvasElement, session: Session, onChange: () => void): () => void {
+  const convert = (e: PointerEvent): PenEvent => {
+    const [x, y] = toCell(e.clientX, e.clientY, canvas.getBoundingClientRect())
+    return { id: e.pointerId, type: e.pointerType as PenEvent['type'], x, y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, t: e.timeStamp }
+  }
+  const handlers: Record<string, (e: PointerEvent) => void> = {
+    pointerdown(e) {
+      e.preventDefault()
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      canvas.setPointerCapture(e.pointerId)
+      session.down(convert(e))
+    },
+    pointermove(e) {
+      // 보안 연결이 아니면 getCoalescedEvents가 없다
+      const events = e.getCoalescedEvents?.() ?? []
+      for (const each of events.length ? events : [e]) session.move(convert(each))
+    },
+    pointerup: e => session.up(convert(e)),
+    pointercancel: e => session.cancel(convert(e)),
+    contextmenu: e => e.preventDefault(),
+  }
+  const listeners = Object.entries(handlers).map(([type, handle]) => {
+    const listener = (e: Event) => {
+      handle(e as PointerEvent)
+      onChange()
+    }
+    canvas.addEventListener(type, listener)
+    return [type, listener] as const
+  })
+  return () => listeners.forEach(([type, listener]) => canvas.removeEventListener(type, listener))
+}
