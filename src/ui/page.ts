@@ -29,6 +29,8 @@ export type PageOptions = {
   note?: string
   /** 일본어 읽기. 글을 가렸을 때는 답이 되므로 보이지 않는다 */
   reading?: string
+  /** 일본어 한자에 후리가나를 단 글. 원고지에서 따라 쓰되 채점하지 않는다 */
+  ruby?: string
   /** 배우기 카드에 보여줄 것. 고른 문구에만 있다 */
   learn?: Lesson
   session: Session
@@ -41,14 +43,14 @@ export type PageOptions = {
 }
 
 /** 화면을 만들어 root에 붙이고, 떠날 때 부를 정리 함수를 돌려준다 */
-export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn, session, store, testing, lesson, onExit }: PageOptions): () => void {
+export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby, learn, session, store, testing, lesson, onExit }: PageOptions): () => void {
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
   const verdicts: Record<Mode, ReturnType<typeof createVerdicts>> = { trace: createVerdicts(inks.trace), copy: createVerdicts(inks.copy), blank: createVerdicts(inks.blank) }
   // 시험 모드는 획 채점을 재므로 정자만 쓴다
   const paper = lang === 'en' ? englishPaper(text, enFontOf(store.settings().fontEn))
-    : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa))
+    : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa), ruby)
     : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
   let closed = false
   // 획마다 쓸 때의 펜, 색, 굵기를 기억한다
@@ -90,6 +92,8 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
   const ink = () => inks[mode]
   const cells = () => pages[page] ?? []
   const writeCells = () => cells().filter(c => c.kind === 'write')
+  /** 획이 남는 곳: 쓰는 칸과 후리가나 띠 */
+  const inkCells = () => cells().filter(c => c.kind !== 'model')
   /** 칸 = 100 기준 굵기 1이 화면에서 몇 CSS px인지 */
   const NIB = 1.4
   const lookOf = (color: string, width: number): Look => ({ color, nib: NIB * width * window.devicePixelRatio })
@@ -120,7 +124,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
 
   function paintInk() {
     inkCtx.clearRect(0, 0, inkLayer.width, inkLayer.height)
-    for (const c of writeCells()) for (const s of ink().of(c.key)) drawCellStroke(c, s)
+    for (const c of inkCells()) for (const s of ink().of(c.key)) drawCellStroke(c, s)
   }
 
   function paintMarks() {
@@ -182,7 +186,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
     const from = path.slice(Math.max(0, erased - 1)).map(p => [p.x, p.y] as XY)
     erased = path.length
     const radius = (ERASER * 100) / cell
-    const hits = writeCells().flatMap(c => {
+    const hits = inkCells().flatMap(c => {
       const local = from.map(([x, y]) => [x - c.x - c.pad, y - c.y] as XY)
       return ink().of(c.key).filter(s => touches(s, local, radius)).map(stroke => ({ key: c.key, stroke }))
     })
@@ -210,7 +214,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
       if (!cells().length) continue // 글꼴을 받기 전
       const placed = placeInBoxes(s, cells())
       const target = placed.box
-      if (target.kind !== 'write') continue // 본보기 칸에 쓴 것은 버린다
+      if (target.kind === 'model') continue // 본보기 칸에 쓴 것은 버린다
       const { pen, color, width } = store.settings()
       looks.set(placed.stroke, { pen, color, width })
       ink().add(target.key, placed.stroke)
@@ -510,7 +514,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
         h('div', { className: 'group' }, thickness('펜 가늘게', -1), nib, thickness('펜 굵게', 1)),
         h('div', { className: 'group' },
           button('되돌리기', () => (ink().undo(), paintInk())),
-          button('지우기', () => (ink().clear(writeCells().map(c => c.key)), paintInk()))),
+          button('지우기', () => (ink().clear(inkCells().map(c => c.key)), paintInk()))),
         h('div', { className: 'group' }, size('칸 작게', -1), size('칸 크게', 1)),
         h('div', { className: 'group' },
           // 혼자 쓰기에서는 본보기를 보여주지 않는다

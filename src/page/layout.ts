@@ -3,7 +3,7 @@ export type Mode = 'trace' | 'copy' | 'blank'
 import { isJapanese } from './chars.ts'
 
 /** key는 글에서 몇 번째 자리인지. 칸 수가 바뀌어도 같아서 쓴 글씨가 따라온다. */
-export type Cell = { row: number; col: number; char: string; kind: 'write' | 'model'; key: number }
+export type Cell = { row: number; col: number; char: string; kind: 'write' | 'model' | 'ruby'; key: number }
 
 /** 남는 빈칸의 자리 번호는 여기부터. 글의 자리와 겹치지 않는다. */
 const BLANK = 1_000_000

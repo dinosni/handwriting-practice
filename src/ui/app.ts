@@ -226,6 +226,7 @@ export function startApp(root: HTMLElement) {
       lang: lang(),
       note: lang() === 'ko' ? undefined : source?.meaning,
       reading: source?.reading,
+      ruby: source?.ruby,
       learn: testing ? undefined : source,
       session,
       store,

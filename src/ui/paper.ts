@@ -1,6 +1,7 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
 import { BASE, fitLines, type EnFontStyle, type FontStyle, type JaFontStyle } from '../fonts.ts'
 import { isJapanese } from '../page/chars.ts'
+import { charKey, furiganaBoxes, parseRuby, RUBY, type Furigana } from '../page/furigana.ts'
 import { gradePage } from '../page/grade-page.ts'
 import type { Ink } from '../page/ink.ts'
 import { layoutPages, shownText, unjudged, type Cell, type Mode } from '../page/layout.ts'
@@ -47,8 +48,8 @@ export type Paper = {
 
 const MODEL = '#f6f1e7'
 
-/** 원고지. sample은 글자 크기를 맞추는 기준 글자 */
-export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample = '한'): Paper {
+/** 원고지. sample은 글자 크기를 맞추는 기준 글자. furigana가 있으면 줄마다 위에 읽기를 따라 쓰는 띠를 둔다 */
+export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample = '한', furigana: Furigana | null = null): Paper {
   let painter: Painter | null = null
   const family = font.family
 
@@ -72,23 +73,51 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
     ctx.fillText(char, scale * (low ? 0.25 : 0.5), scale * (low ? 0.6 : 0.5))
   }
 
+  /** 글자 한 줄이 차지하는 높이 */
+  const pitch = furigana ? 100 + RUBY : 100
+  // 읽기에만 나오는 가나의 글꼴 파일도 함께 받는다
+  const needed = text + (furigana?.groups.map(g => g.reading).join('') ?? '')
+
+  /** (0, 0)이 띠의 왼쪽 위일 때, 걸친 칸의 가운데에 작게 적는다 */
+  function drawReading(ctx: CanvasRenderingContext2D, reading: string, span: number, k: number, alpha: number, color = '#333333') {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = color
+    ctx.font = `${40 * k}px '${family}', sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    // 긴 읽기는 옆 칸을 조금만 넘도록 좁힌다
+    ctx.fillText(reading, span * 50 * k, 42 * k, (span * 100 + 20) * k)
+    ctx.restore()
+  }
+
   return {
     count: '칸',
     left: n => `아직 판정받지 않은 글자가 ${n}개 있어요.`,
     noJudge: '이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.',
     strokeOrder: true,
     traceAlpha: family ? 0.22 : 0.18,
-    load: family ? async () => void (painter = await fontPainter(family, text, sample)) : null,
+    load: family ? async () => void (painter = await fontPainter(family, needed, sample)) : null,
     ready: () => !family || !!painter,
-    size: (width, height) => ({ width: Math.max(1, Math.floor(width / 100)) * 100, height: Math.max(2, Math.floor(height / 100)) * 100 }),
-    pages: ({ width, height }, mode, written) => layoutPages(text, width / 100, height / 100, mode, written)
-      .map(cells => cells.map(({ row, col, ...c }) => ({ ...c, x: col * 100, y: row * 100, w: 100, h: 100, pad: 0 }))),
+    size: (width, height) => ({ width: Math.max(1, Math.floor(width / 100)) * 100, height: Math.max(2, Math.floor(height / pitch)) * pitch }),
+    // 띠에만 쓴 글씨도 그 글자가 있는 쪽까지 남도록 글자 번호로 바꿔 넘긴다
+    pages: ({ width, height }, mode, written) => layoutPages(text, width / 100, height / pitch, mode, written.map(charKey))
+      .map(cells => (furigana ? furiganaBoxes(cells, furigana)
+        : cells.map(({ row, col, ...c }) => ({ ...c, x: col * 100, y: row * 100, w: 100, h: 100, pad: 0 })))),
     background(ctx, boxes, { width, height }, k) {
       ctx.fillStyle = MODEL
       for (const b of boxes) if (b.kind === 'model') ctx.fillRect(b.x * k, b.y * k, b.w * k, b.h * k)
-      drawPageGrid(ctx, width / 100, height / 100, 100 * k)
+      if (!furigana) return drawPageGrid(ctx, width / 100, height / 100, 100 * k)
+      for (let y = RUBY; y < height; y += pitch) {
+        ctx.save()
+        ctx.translate(0, y * k)
+        drawPageGrid(ctx, width / 100, 1, 100 * k)
+        ctx.restore()
+      }
     },
-    text: (ctx, box, k, alpha, color) => drawChar(ctx, box.char, 100 * k, alpha, color),
+    text: (ctx, box, k, alpha, color) => (box.furigana
+      ? drawReading(ctx, box.char, box.furigana, k, alpha, color)
+      : drawChar(ctx, box.char, 100 * k, alpha, color)),
     // 글꼴은 흐린 글자가 있는 따라 쓰기에서만 견준다. 다른 방식은 잘 써도 자리가 달라 틀렸다고 하게 된다
     judges: mode => !family || mode === 'trace',
     judge: (boxes, ink, level) => (family ? tracePage(boxes, ink, level, painter!.mask) : gradePage(boxes, ink, level)),
@@ -98,8 +127,11 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
   }
 }
 
-/** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다 */
-export const japanesePaper = (text: string, font: JaFontStyle): Paper => ({ ...koreanPaper(text, font, '永'), strokeOrder: false })
+/** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다. ruby는 "漢字[かんじ]" 꼴 */
+export function japanesePaper(text: string, font: JaFontStyle, ruby?: string): Paper {
+  const furigana = ruby ? parseRuby(ruby) : null
+  return { ...koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null), strokeOrder: false }
+}
 
 export function englishPaper(text: string, font: EnFontStyle): Paper {
   const words = text.split(' ')

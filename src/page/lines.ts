@@ -7,7 +7,13 @@ const MARGIN = 10
 const BLANK = 1_000_000
 
 /** 종이의 한 구역. 획은 글자가 시작하는 곳(x + pad, y)을 원점으로 저장해 낱말을 따라다닌다. */
-export type Box = { key: number; x: number; y: number; w: number; h: number; pad: number; char: string; kind: 'write' | 'model' }
+export type Box = {
+  key: number; x: number; y: number; w: number; h: number; pad: number; char: string
+  /** ruby는 쓸 수 있지만 채점하지 않는 후리가나 띠 */
+  kind: 'write' | 'model' | 'ruby'
+  /** 일본어 원고지의 후리가나 띠. 읽기(char)가 걸친 칸 수 */
+  furigana?: number
+}
 
 /** 글꼴로 잰 낱말 너비와 띄어쓰기 너비 */
 export type Measure = { measure(word: string): number; space: number }
