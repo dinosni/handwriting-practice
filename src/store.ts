@@ -1,4 +1,5 @@
 import { AUDIENCES, STRICTNESS, type Audience } from './audience.ts'
+import { DEVICES, type Device } from './device.ts'
 import { enFontOf, fontOf, jaFontOf, type EnFontId, type FontId, type JaFontId } from './fonts.ts'
 import type { UiLang } from './i18n.ts'
 import { isHex } from './ink/color.ts'
@@ -8,7 +9,7 @@ import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
 /** strict가 null이면 단계에 맞는 엄격도를 쓴다 */
-export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; colors: string[]; slot: number; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en' | 'ja'; fontEn: EnFontId; fontJa: JaFontId; ui: UiLang }
+export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; colors: string[]; slot: number; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en' | 'ja'; fontEn: EnFontId; fontJa: JaFontId; ui: UiLang; device: Device | null }
 
 /** 직접 입력해 넣어 둘 수 있는 글의 수(언어마다) */
 export const KEPT = 10
@@ -16,7 +17,7 @@ export const KEPT = 10
 export const strictness = ({ audience, strict }: Pick<Settings, 'audience' | 'strict'>): Level =>
   strict ?? AUDIENCES.find(a => a.id === audience)!.strict
 
-const DEFAULTS: Settings = { audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, colors: INK_COLORS.map(c => c.value), slot: 0, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika', fontJa: 'klee', ui: 'ko' }
+const DEFAULTS: Settings = { audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, colors: INK_COLORS.map(c => c.value), slot: 0, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika', fontJa: 'klee', ui: 'ko', device: null }
 
 /** 저장한 색 칸. 색 하나만 저장하던 때의 색은 같은 색 칸을 고르고, 없으면 마지막 칸에 넣는다 */
 function readPalette({ colors, slot, color }: Partial<Palette>): Palette {
@@ -63,6 +64,7 @@ export function createStore(storage: Storage | null) {
     fontEn: enFontOf(saved.fontEn).id,
     fontJa: jaFontOf(saved.fontJa).id,
     ui: saved.ui === 'en' || saved.ui === 'ja' ? saved.ui : DEFAULTS.ui,
+    device: DEVICES.find(d => d.id === saved.device)?.id ?? DEFAULTS.device,
   }
   const readSet = (key: string) => {
     const list = read(key)

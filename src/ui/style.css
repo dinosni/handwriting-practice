@@ -9,7 +9,7 @@ body:has(.practice) { touch-action: pan-y; user-select: none; -webkit-user-selec
 h1 { font-size: 1.5rem; margin: 0; }
 h2 { font-size: 1.1rem; margin: 16px 0 8px; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-button { font: inherit; font-size: 1.05rem; min-height: 48px; padding: 8px 16px; border: 1px solid #c9c2b6; border-radius: 10px; background: #fff; color: inherit; white-space: nowrap; }
+button { font: inherit; font-size: 1.05rem; min-height: 48px; padding: 8px 16px; border: 1px solid #c9c2b6; border-radius: 10px; background: #fff; color: inherit; white-space: nowrap; touch-action: manipulation; }
 button.on { background: #e8eaf6; border-color: #1a2a6c; font-weight: bold; }
 button.main { background: #1a2a6c; border-color: #1a2a6c; color: #fff; }
 .settings, .group { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -56,7 +56,7 @@ button:disabled { opacity: 0.5; }
 .source.done::before { content: '✓ 완료  '; color: #2e7d32; font-weight: bold; }
 .source small { display: block; font-size: 0.85rem; color: #777; }
 .source.tall { height: 4.8em; }
-.pager { display: flex; align-items: center; gap: 8px; min-width: 150px; justify-content: flex-end; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 150px; justify-content: flex-end; }
 .practice { display: flex; gap: 12px; align-items: flex-start; }
 .practice.left { flex-direction: row-reverse; }
 aside { width: 230px; flex: none; display: flex; flex-direction: column; gap: 10px; }
@@ -82,6 +82,9 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 .popup { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(34, 34, 34, 0.45); }
 .panel { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; padding: 16px; background: #faf8f4; border-radius: 14px; }
 .panel canvas { width: min(360px, 70vw, 55dvh); aspect-ratio: 1; flex: none; background: #fff; }
+.choices { display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: center; }
+.choices p { margin: 0; max-width: 360px; }
+.tip { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #c9d0ea; border-radius: 10px; background: #eef0fa; line-height: 1.6; }
 .chips { justify-content: center; max-width: 360px; }
 .chips button { min-width: 48px; }
 

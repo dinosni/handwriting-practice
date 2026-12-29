@@ -2,6 +2,7 @@ import { createAdBox } from '../ads.ts'
 import { ENGLISH, JAPANESE, PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
+import { DEVICES, deviceOf } from '../device.ts'
 import { isJapanese } from '../page/chars.ts'
 import { loadFontCss } from '../font-css.ts'
 import { k, setUiLang, t, type UiLang } from '../i18n.ts'
@@ -79,7 +80,9 @@ export function startApp(root: HTMLElement) {
       ]),
       h('div', { className: 'group' }, ...audiences),
       h('div', { className: 'group' }, h('span', { className: 'label' }, t('채점')), ...strict),
-      h('div', { className: 'group' }, hand(false, t('오른손잡이')), hand(true, t('왼손잡이'))))
+      h('div', { className: 'group' }, hand(false, t('오른손잡이')), hand(true, t('왼손잡이'))),
+      h('div', { className: 'group' }, h('span', { className: 'label' }, t('기기')),
+        ...DEVICES.map(d => button(t(d.name), () => (store.saveSettings({ ...store.settings(), device: d.id }), list()), deviceOf(settings.device) === d.id ? 'on' : ''))))
   }
 
   function list() {
@@ -94,9 +97,13 @@ export function startApp(root: HTMLElement) {
     const done = new Set(store.done())
     const message = notice
     notice = ''
+    const ipad = deviceOf(store.settings().device) === 'ipad'
+    // 홈 화면에 넣어 연 것이면 추가하라고 다시 말하지 않는다
+    const installed = window.matchMedia('(display-mode: standalone)').matches
     root.replaceChildren(
       h('header', {}, h('h1', {}, t('필사, 손글씨 연습')), settingsBar()),
       ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
+      ...(ipad && !installed ? [h('p', { className: 'tip' }, t('아이패드: Safari의 공유 단추에서 "홈 화면에 추가"를 하면 화면이 넓어지고, 오래 안 써도 저장한 내용이 남아요. 글씨를 쓰다가 두 손가락으로 종이를 톡 치면 되돌려요.'))] : []),
       ...(testing ? [] : [fontPicker()]),
       h('h2', {}, t('직접 입력')),
       textForm(),
@@ -124,7 +131,8 @@ export function startApp(root: HTMLElement) {
           h('span', { className: 'label' }, t(name)),
           ...rows.map(row => h('button', { type: 'button', lang: 'ja', onclick: () => open(row) }, row)))),
       ] : []),
-      h('p', {}, button(t('S펜 버튼 확인'), () => {
+      // 애플펜슬에는 옆 버튼이 없다
+      ipad ? '' : h('p', {}, button(t('S펜 버튼 확인'), () => {
         leave()
         ads.hide()
         window.scrollTo(0, 0)

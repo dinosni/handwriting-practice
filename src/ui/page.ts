@@ -11,6 +11,9 @@ import type { Mode } from '../page/layout.ts'
 import type { Box } from '../page/lines.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { createSpeaker } from '../speech.ts'
+import { deviceOf } from '../device.ts'
+import { createTwoFingerTap, type TapEvent } from '../ink/tap.ts'
+import { pdfName } from '../pdf.ts'
 import { pageSummary } from '../page/summary.ts'
 import { strictness, type createStore } from '../store.ts'
 import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
@@ -19,6 +22,8 @@ import { button, h } from './dom.ts'
 import { drawTemplate } from './guide.ts'
 import { englishPaper, japanesePaper, koreanPaper, type Mark, type Size } from './paper.ts'
 import { learnPopup, type Lesson } from './learn-popup.ts'
+import { pdfPopup } from './pdf-popup.ts'
+import { practicePdf } from './print-sheet.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
 const MODES: [Mode, string][] = [['trace', k('따라 쓰기')], ['copy', k('보고 쓰기')], ['blank', k('혼자 쓰기')]]
@@ -56,6 +61,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa), ruby)
     : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
   let closed = false
+  const device = deviceOf(store.settings().device)
   // 글 듣기. 음성 읽기가 없는 브라우저와 시험 모드에는 단추가 없다
   const speaker = testing ? null : createSpeaker<SpeechSynthesisUtterance>(window.speechSynthesis, window.SpeechSynthesisUtterance)
   let speaking = false
@@ -346,6 +352,23 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     root.append(popup.node)
   }
 
+  function openPdf() {
+    if (!paper.ready()) {
+      notice = t('글꼴을 아직 불러오지 못했어요.')
+      renderMessage()
+      return
+    }
+    const written = ink()
+    popup = pdfPopup({
+      name: pdfName(text),
+      device,
+      written: written.written().length > 0,
+      make: withInk => practicePdf(paper, mode, cell, NIB, withInk ? { ink: written, size, pages, look: s => looks.get(s)! } : null),
+      onClose: closePopup,
+    })
+    root.append(popup.node)
+  }
+
   function openColors() {
     popup = colorPopup(store.settings().color, color => {
       eraser = false
@@ -559,6 +582,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       }
       pager.append(turn('◀', page - 1), h('span', {}, t('{n} / {total}쪽', { n: page + 1, total: pages.length })), turn('▶', page + 1))
     }
+    if (!testing) pager.append(button(t('PDF 받기'), openPdf))
     if (listen) pager.append(listen)
     if (learn) pager.append(button(t('배우기'), openLearn))
     if (lesson) pager.append(button(everDone ? t('완료 해제') : t('완료 표시'), toggleDone), button(t('다른 글'), lesson.next))
@@ -572,6 +596,23 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     h('main', { className: `practice ${store.settings().leftHanded ? 'left' : ''}` }, h('aside', {}, tools, message), wrap),
   )
   const detach = attach(live, session, onInput, () => cell)
+  // 사파리의 손글씨 입력(스크리블)이 빠르게 이어 쓴 획을 가로채지 않게 한다
+  sheet.addEventListener('touchmove', e => e.preventDefault(), { passive: false })
+  if (device === 'ipad') {
+    // 애플펜슬에는 지우는 버튼이 없어, 두 손가락으로 톡 치면 되돌린다
+    const tap = createTwoFingerTap(() => {
+      if (results) return
+      ink().undo()
+      paintInk()
+      notice = t('두 손가락 치기로 되돌렸어요.')
+      renderMessage()
+    })
+    const tapEvent = (e: PointerEvent): TapEvent => ({ id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, t: e.timeStamp })
+    sheet.addEventListener('pointerdown', e => tap.down(tapEvent(e)))
+    sheet.addEventListener('pointermove', e => tap.move(tapEvent(e)))
+    sheet.addEventListener('pointerup', e => tap.up(tapEvent(e)))
+    sheet.addEventListener('pointercancel', e => tap.cancel(tapEvent(e)))
+  }
   sheet.onclick = e => {
     if (!results) return
     const rect = sheet.getBoundingClientRect()

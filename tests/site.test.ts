@@ -76,3 +76,16 @@ test('공개하는 파일의 저장소·사이트 주소는 dinosni 계정이다
   for (const file of ['README.md', ...INFO_PAGES.map(p => `public/${p.file}`)]) for (const [, user] of read(file).matchAll(/(?:github\.com\/|https:\/\/)([\w-]+)(?=\/handwriting-practice|\.github\.io)/g)) expect(user, file).toBe('dinosni')
   expect(read('public/contact.html')).toContain('https://github.com/dinosni/handwriting-practice/issues')
 })
+
+test('아이패드 홈 화면에 넣으면 앱처럼 열린다', () => {
+  const html = read('index.html')
+  expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes">')
+  expect(html).toContain('<link rel="manifest" href="manifest.webmanifest">')
+  const manifest = JSON.parse(read('public/manifest.webmanifest'))
+  expect(manifest).toMatchObject({ name: '필사, 손글씨 연습', display: 'standalone', start_url: './' })
+})
+
+test('글씨 칸은 사파리의 손글씨 입력(스크리블)이 획을 가로채지 않게 한다', () => {
+  expect(read('src/ui/page.ts')).toMatch(/addEventListener\('touchmove', [^)]*preventDefault\(\), \{ passive: false \}\)/)
+  expect(read('src/ui/style.css')).toMatch(/button \{[^}]*touch-action: manipulation/)
+})
