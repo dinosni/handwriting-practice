@@ -24,7 +24,11 @@ export function createSession() {
   const add = (e: PenEvent) => {
     const { stroke } = active!
     const last = stroke[stroke.length - 1]
-    if (last.x !== e.x || last.y !== e.y) stroke.push(point(e, last))
+    if (last.x === e.x && last.y === e.y) return
+    const next = point(e, last)
+    // 펜을 떼는 순간의 필압 0은 값이 없는 것이 아니라 뗀 것이다
+    if (e.type === 'pen' && e.pressure === 0) next.p = last.p
+    stroke.push(next)
   }
 
   return {

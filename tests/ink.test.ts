@@ -115,3 +115,9 @@ test('연필은 다시 그려도 같은 자국', () => {
   expect(draw().length).toBeGreaterThan(10)
   expect(draw()).toEqual(draw())
 })
+
+test('펜을 뗄 때의 필압 0은 직전 필압을 따른다', () => {
+  const s = createSession()
+  s.down(ev(1, 'pen', 0, 0, 0.2, 0)); s.move(ev(1, 'pen', 5, 0, 0.2, 10)); s.up(ev(1, 'pen', 6, 0, 0, 20))
+  expect(s.strokes()[0].map(p => p.p)).toEqual([0.2, 0.2, 0.2])
+})
