@@ -17,6 +17,14 @@ export const INK_COLORS = [
   { name: '보라', value: '#6a1b9a' },
 ]
 
+/** 사용자가 고르는 선 굵기 배율. 1이 기본 */
+export const PEN_WIDTHS = [0.6, 0.8, 1, 1.35, 1.8, 2.4]
+
+export function stepWidth(current: number, step: -1 | 1): number {
+  const at = PEN_WIDTHS.indexOf(current)
+  return PEN_WIDTHS[Math.min(PEN_WIDTHS.length - 1, Math.max(0, at + step))]
+}
+
 /** 굵기는 칸 = 100 기준. 펜은 보이는 모양만 바꾸고 채점에는 쓰지 않는다. */
 export function penStyle(kind: PenKind, p: number, tilt: number, color?: string): { width: number; alpha: number; color: string } {
   if (kind === 'ballpoint') return { width: 1.2, alpha: 1, color: color ?? '#1a2a6c' }

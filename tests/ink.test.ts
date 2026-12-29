@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { attach, createSession, isEraser, toCell, type PenEvent } from '../src/ink/input.ts'
-import { drawStroke, penStyle } from '../src/ink/pens.ts'
+import { drawStroke, PEN_WIDTHS, penStyle, stepWidth } from '../src/ink/pens.ts'
 import type { Stroke } from '../src/types.ts'
 
 const ev = (id: number, type: PenEvent['type'], x: number, y: number, pressure = 0.5, t = 0): PenEvent =>
@@ -286,4 +286,10 @@ test('사인펜은 멈춘 동안 입력이 계속 들어와도 한 번만 번진
   const r = recorder()
   drawStroke(r.ctx, [at(0, 0), ...resting, at(30, 520)], 'sign', 1)
   expect(r.calls.filter(c => c.startsWith('arc'))).toHaveLength(1)
+})
+test('펜 굵기는 한 단계씩 바꾸고 양 끝에서 멈춘다', () => {
+  expect(stepWidth(1, 1)).toBeGreaterThan(1)
+  expect(stepWidth(1, -1)).toBeLessThan(1)
+  expect(stepWidth(PEN_WIDTHS[0], -1)).toBe(PEN_WIDTHS[0])
+  expect(stepWidth(PEN_WIDTHS.at(-1)!, 1)).toBe(PEN_WIDTHS.at(-1))
 })

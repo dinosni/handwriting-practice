@@ -1,10 +1,10 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
 import { FONTS, fontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
-import { drawStroke, INK_COLORS, PENS, type Look, type PenKind } from '../ink/pens.ts'
-import { gradePage, passedChars } from '../page/grade-page.ts'
+import { drawStroke, INK_COLORS, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
+import { createVerdicts, gradePage, passedChars } from '../page/grade-page.ts'
 import { createInk, placeStroke, touches, type Ink } from '../page/ink.ts'
-import { layoutPages, shownText, unwritten, type Cell, type Mode } from '../page/layout.ts'
+import { layoutPages, shownText, unjudged, type Cell, type Mode } from '../page/layout.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { pageSummary } from '../page/summary.ts'
 import { tracePage } from '../page/trace.ts'
@@ -39,12 +39,13 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
+  const verdicts: Record<Mode, ReturnType<typeof createVerdicts>> = { trace: createVerdicts(inks.trace), copy: createVerdicts(inks.copy), blank: createVerdicts(inks.blank) }
   // 시험 모드는 획 채점을 재므로 정자만 쓴다
   const font = testing ? FONTS[0] : fontOf(store.settings().font)
   let painter: Painter | null = null
   let closed = false
-  // 획마다 쓸 때의 펜과 색을 기억한다
-  const looks = new WeakMap<Stroke, { pen: PenKind; color: string }>()
+  // 획마다 쓸 때의 펜, 색, 굵기를 기억한다
+  const looks = new WeakMap<Stroke, { pen: PenKind; color: string; width: number }>()
   const excluded = new Set<number>()
   let pages: Cell[][] = [[]]
   let page = 0
@@ -55,7 +56,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   let eraser = false
   let results: Map<number, Mark> | null = null
   let summary: string[] = []
-  // 이번에 채점하며 글을 다 쓴 것이 확인되었는가
+  // 이번에 채점하며 글의 모든 글자가 판정받았는가
   let completed = false
   let everDone = lesson?.done ?? false
   let selected: number | null = null
@@ -83,7 +84,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   const ink = () => inks[mode]
   const cells = () => pages[page] ?? []
   const writeCells = () => cells().filter(c => c.kind === 'write')
-  const lookOf = (color: string): Look => ({ color, nib: 1.4 * window.devicePixelRatio })
+  /** 칸 = 100 기준 굵기 1이 화면에서 몇 CSS px인지 */
+  const NIB = 1.4
+  const lookOf = (color: string, width: number): Look => ({ color, nib: NIB * width * window.devicePixelRatio })
 
   function at(cellAt: Cell, draw: () => void, ctx: CanvasRenderingContext2D) {
     ctx.save()
@@ -127,7 +130,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
 
   function drawCellStroke(c: Cell, s: Stroke) {
     const look = looks.get(s)!
-    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, { ...lookOf(look.color), done: true }), inkCtx)
+    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, { ...lookOf(look.color, look.width), done: true }), inkCtx)
   }
 
   function paintInk() {
@@ -182,8 +185,8 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
       liveCtx.stroke()
       return
     }
-    const { pen, color } = store.settings()
-    drawStroke(liveCtx, current, pen, scale / 100, drawn, lookOf(color))
+    const { pen, color, width } = store.settings()
+    drawStroke(liveCtx, current, pen, scale / 100, drawn, lookOf(color, width))
     drawn = current.length
   }
 
@@ -220,8 +223,8 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
       const placed = placeStroke(s, cols, rows)
       const target = writeCells().find(c => c.row === placed.row && c.col === placed.col)
       if (!target) continue // 본보기 칸에 쓴 것은 버린다
-      const { pen, color } = store.settings()
-      looks.set(placed.stroke, { pen, color })
+      const { pen, color, width } = store.settings()
+      looks.set(placed.stroke, { pen, color, width })
       ink().add(target.key, placed.stroke)
       drawCellStroke(target, placed.stroke)
     }
@@ -338,13 +341,14 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
       return
     }
     results = graded
+    verdicts[mode].add(graded.keys())
     selected = null
     excluded.clear()
     summary = pageSummary([...graded].flatMap(([key, result]) => (result.layout
       ? [{ user: ink().of(key).map(s => s.map(p => [p.x, p.y] as XY)), template: result.layout.strokes }]
       : [])))
     if (mode === 'blank' && !testing) passedChars(cells(), graded).forEach(store.markMastered)
-    if (lesson && unwritten(text, ink().written()) === 0) {
+    if (lesson && unjudged(text, verdicts[mode].keys()) === 0) {
       completed = everDone = true
       lesson.complete()
     }
@@ -396,13 +400,15 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         }
       } else {
         const passed = [...results.values()].filter(r => r.passed).length
-        const left = lesson ? unwritten(text, ink().written()) : 0
+        const left = lesson ? unjudged(text, verdicts[mode].keys()) : 0
         if (completed) lines.push(h('strong', { className: 'pass' }, '✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.'))
         lines.push(
           h('p', {}, results.size
             ? `${results.size}칸 중 ${passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.`
-            : '이 글씨체는 따라 쓰기에서만 흐린 글자와 견줘 드려요.'),
-          ...(left > 0 ? [h('p', {}, `아직 안 쓴 글자가 ${left}개 있어요. 다 쓰면 ✓ 완료 표시가 돼요.`)] : []),
+            : '이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.'),
+          ...(left > 0 && results.size
+            ? [h('p', {}, `아직 판정받지 않은 글자가 ${left}개 있어요. ${pages.length > 1 ? '쪽마다 ' : ''}다 쓰고 '다 썼어요'를 누르면 ✓ 완료 표시가 돼요.`)]
+            : []),
           ...summary.map(s => h('p', {}, s)))
       }
     }
@@ -456,6 +462,22 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         control.disabled = cell === CELL_SIZES[step < 0 ? 0 : CELL_SIZES.length - 1]
         return control
       }
+      const thickness = (label: string, step: -1 | 1) => {
+        const control = button(label, () => {
+          store.saveSettings({ ...store.settings(), width: stepWidth(store.settings().width, step) })
+          render()
+        })
+        control.disabled = settings.width === PEN_WIDTHS[step < 0 ? 0 : PEN_WIDTHS.length - 1]
+        return control
+      }
+      // 지금 펜·색·굵기로 찍히는 점
+      const dot = h('i')
+      const nib = h('span', { className: 'nib' }, dot)
+      const style = penStyle(settings.pen, 0.5, 0, settings.color)
+      dot.style.width = dot.style.height = `${style.width * NIB * settings.width}px`
+      dot.style.background = style.color
+      nib.setAttribute('role', 'img')
+      nib.setAttribute('aria-label', `펜 굵기 ${PEN_WIDTHS.indexOf(settings.width) + 1}단계`)
       tools.replaceChildren(
         ...(testing
           ? [h('div', { className: 'group' }, ...(Object.keys(LABELS) as Label[]).map(l =>
@@ -464,6 +486,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, name)),
           button('지우개', () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
         h('div', { className: 'group' }, ...INK_COLORS.map(color)),
+        h('div', { className: 'group' }, thickness('펜 가늘게', -1), nib, thickness('펜 굵게', 1)),
         h('div', { className: 'group' },
           button('되돌리기', () => (ink().undo(), paintInk())),
           button('지우기', () => (ink().clear(writeCells().map(c => c.key)), paintInk()))),

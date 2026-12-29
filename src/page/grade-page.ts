@@ -1,6 +1,6 @@
 import { getGlyph, hasGlyph } from '../data/glyphs.ts'
 import { grade, type GradeResult } from '../grade/grade.ts'
-import type { Level } from '../types.ts'
+import type { Level, Stroke } from '../types.ts'
 import type { Ink } from './ink.ts'
 import type { Cell } from './layout.ts'
 
@@ -13,6 +13,22 @@ export function gradePage(cells: Cell[], ink: Ink, level: Level): Map<number, Gr
     if (!result.issues.some(i => i.code === 'empty')) results.set(cell.key, result)
   }
   return results
+}
+
+/** 판정받은 칸을 기억한다. 판정 뒤에 획이 달라진 칸은 다시 판정받아야 한다. */
+export function createVerdicts(ink: Ink) {
+  const judged = new Map<number, Stroke[]>()
+  return {
+    add(keys: Iterable<number>) {
+      for (const key of keys) judged.set(key, [...ink.of(key)])
+    },
+    keys(): number[] {
+      return [...judged].filter(([key, strokes]) => {
+        const now = ink.of(key)
+        return now.length === strokes.length && strokes.every((s, i) => now[i] === s)
+      }).map(([key]) => key)
+    },
+  }
 }
 
 /** 채점한 칸이 모두 통과한 글자 */
