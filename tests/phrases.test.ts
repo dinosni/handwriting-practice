@@ -27,12 +27,12 @@ test('문구모음의 한글 문구와 글자 하나 다르지 않다', () => {
 const counts = (list: Phrase[]) => (['child', 'elementary', 'secondary', 'adult'] as const).map(audience =>
   (['word', 'sentence', 'passage'] as const).map(level => list.filter(p => p.audience === audience && p.level === level).length))
 
-test('한글은 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
-  expect(counts(PHRASES)).toEqual(Array(4).fill([60, 60, 20]))
+test('한글은 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
+  expect(counts(PHRASES)).toEqual(Array(4).fill([90, 90, 30]))
 })
 
-test('영어는 단계마다 낱말 30, 문장 30, 짧은 글 10', () => {
-  expect(counts(ENGLISH)).toEqual(Array(4).fill([30, 30, 10]))
+test('영어는 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
+  expect(counts(ENGLISH)).toEqual(Array(4).fill([60, 60, 20]))
 })
 
 test('모든 글에 뜻, 낱말 풀이, 문법이 있다', () => {
@@ -118,8 +118,8 @@ test('영어 문법 설명은 고교 문법 용어로, 국어는 교과 용어�
   expect(PHRASES.filter(p => !KO_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
 })
 
-test('일본어는 단계마다 낱말 30, 문장 30, 짧은 글 10', () => {
-  expect(counts(JAPANESE)).toEqual(Array(4).fill([30, 30, 10]))
+test('일본어는 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
+  expect(counts(JAPANESE)).toEqual(Array(4).fill([60, 60, 20]))
   expect(new Set(JAPANESE.map(p => p.id)).size).toBe(JAPANESE.length)
   expect(new Set(JAPANESE.map(p => p.text)).size).toBe(JAPANESE.length)
 })
