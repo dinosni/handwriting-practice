@@ -1,6 +1,7 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
 import { loadFontCss } from '../font-css.ts'
 import { BASE, fitLines, type EnFontStyle, type FontStyle, type JaFontStyle } from '../fonts.ts'
+import { t } from '../i18n.ts'
 import { isJapanese } from '../page/chars.ts'
 import { charKey, furiganaBoxes, parseRuby, RUBY, type Furigana } from '../page/furigana.ts'
 import { gradePage } from '../page/grade-page.ts'
@@ -20,8 +21,8 @@ export type Size = { width: number; height: number }
 
 /** 한글 원고지와 영어 4선 노트가 다른 부분. 좌표는 칸 = 100 기준, k는 그 1이 캔버스 몇 px인지 */
 export type Paper = {
-  /** 판정 결과를 세는 말: '칸' 또는 '낱말' */
-  count: string
+  /** 판정 결과를 세는 단위 */
+  unit: 'cell' | 'word'
   /** 아직 판정받지 않은 것이 n개일 때 할 말 */
   left(n: number): string
   /** 판정하지 않는 방식일 때 할 말 */
@@ -93,9 +94,9 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
   }
 
   return {
-    count: '칸',
-    left: n => `아직 판정받지 않은 글자가 ${n}개 있어요.`,
-    noJudge: '이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.',
+    unit: 'cell',
+    left: n => t('아직 판정받지 않은 글자가 {n}개 있어요.', { n }),
+    get noJudge() { return t('이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.') },
     strokeOrder: true,
     traceAlpha: family ? 0.22 : 0.18,
     load: family ? async () => void (painter = await fontPainter(family, needed, sample)) : null,
@@ -179,9 +180,9 @@ export function englishPaper(text: string, font: EnFontStyle): Paper {
   }
 
   return {
-    count: '낱말',
-    left: n => `아직 판정받지 않은 낱말이 ${n}개 있어요.`,
-    noJudge: '영어는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.',
+    unit: 'word',
+    left: n => t('아직 판정받지 않은 낱말이 {n}개 있어요.', { n }),
+    get noJudge() { return t('영어는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.') },
     strokeOrder: false,
     traceAlpha: 0.25,
     load,

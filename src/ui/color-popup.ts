@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts'
 import { hexToRgb, hsvToRgb, rgbToHex, rgbToHsv } from '../ink/color.ts'
 import { button, h } from './dom.ts'
 
@@ -7,10 +8,10 @@ export function colorPopup(current: string, onPick: (color: string) => void, onC
   let [hue, saturation, value] = rgbToHsv(...hexToRgb(current))
 
   const canvas = h('canvas', { className: 'spectrum', width: 360, height: 200 })
-  canvas.setAttribute('aria-label', '색 스펙트럼')
+  canvas.setAttribute('aria-label', t('색 스펙트럼'))
   const ctx = canvas.getContext('2d')!
   const brightness = h('input', { type: 'range', min: '0', max: '100', className: 'brightness' })
-  brightness.setAttribute('aria-label', '밝기')
+  brightness.setAttribute('aria-label', t('밝기'))
   const preview = h('i')
   const code = h('code')
   const fields = ['R', 'G', 'B'].map(name => {
@@ -86,9 +87,9 @@ export function colorPopup(current: string, onPick: (color: string) => void, onC
       canvas,
       brightness,
       h('div', { className: 'rgb' }, preview, ...fields.map(f => h('label', {}, f.name, f.input)), code),
-      h('div', { className: 'group' }, button('닫기', onClose), button('이 색으로 바꾸기', () => (onPick(color), onClose()), 'main'))))
+      h('div', { className: 'group' }, button(t('닫기'), onClose), button(t('이 색으로 바꾸기'), () => (onPick(color), onClose()), 'main'))))
   node.setAttribute('role', 'dialog')
-  node.setAttribute('aria-label', '색 고르기')
+  node.setAttribute('aria-label', t('색 고르기'))
   show()
   return { node, stop() {} }
 }

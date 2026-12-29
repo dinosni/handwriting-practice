@@ -1,5 +1,6 @@
 import { getGlyph } from '../data/glyphs.ts'
 import { colorPopup } from './color-popup.ts'
+import { k, t } from '../i18n.ts'
 import { enFontOf, FONTS, fontOf, jaFontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { recolor, selectSlot } from '../ink/palette.ts'
@@ -19,7 +20,7 @@ import { englishPaper, japanesePaper, koreanPaper, type Mark, type Size } from '
 import { learnPopup, type Lesson } from './learn-popup.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
-const MODES: [Mode, string][] = [['trace', '따라 쓰기'], ['copy', '보고 쓰기'], ['blank', '혼자 쓰기']]
+const MODES: [Mode, string][] = [['trace', k('따라 쓰기')], ['copy', k('보고 쓰기')], ['blank', k('혼자 쓰기')]]
 /** 지우개가 닿는 반경(CSS px) */
 const ERASER = 10
 
@@ -200,7 +201,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     // 펜을 띄운 채 옆 버튼을 누르면 지우개와 펜을 바꾼다
     if (session.takeClick()) {
       eraser = !eraser
-      notice = eraser ? '지우개로 바꿨어요. 버튼을 한 번 더 누르면 펜이에요.' : '펜으로 바꿨어요.'
+      notice = eraser ? t('지우개로 바꿨어요. 버튼을 한 번 더 누르면 펜이에요.') : t('펜으로 바꿨어요.')
       render()
     }
     const rubbing = eraser || session.erasing()
@@ -332,14 +333,14 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
 
   function check() {
     if (!paper.ready()) {
-      notice = '글꼴을 아직 불러오지 못했어요.'
+      notice = t('글꼴을 아직 불러오지 못했어요.')
       renderMessage()
       return
     }
     const compared = paper.judges(mode)
     const graded: Map<number, Mark> = compared ? paper.judge(cells(), ink(), strictness(store.settings())) : new Map()
     if (compared ? !graded.size : !writeCells().some(c => ink().of(c.key).length)) {
-      notice = '글자를 써 주세요.'
+      notice = t('글자를 써 주세요.')
       renderMessage()
       return
     }
@@ -373,7 +374,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       saved++
     }
     show(() => ink().clear(writeCells().map(c => c.key)))
-    notice = stored ? `${saved}칸을 저장했어요 (모두 ${testing!.recorder.all().length}개)` : '저장 공간이 가득 찼어요. 목록에서 파일로 저장해 주세요.'
+    notice = stored ? t('{n}칸을 저장했어요 (모두 {total}개)', { n: saved, total: testing!.recorder.all().length }) : t('저장 공간이 가득 찼어요. 목록에서 파일로 저장해 주세요.')
     renderMessage()
   }
 
@@ -395,7 +396,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     source.replaceChildren(
       h('span', { lang }, covered ? paper.hide(value) : value),
       ...(reading && !covered ? [h('small', {}, reading)] : []),
-      ...(note ? [h('small', {}, note)] : []))
+      ...(note ? [h('small', { lang: 'ko' }, note)] : []))
     source.classList.toggle('done', everDone)
     // 읽기가 있으면 한 줄이 더 든다. 가려도 높이는 그대로라 종이가 움직이지 않는다
     source.classList.toggle('tall', !!reading)
@@ -409,11 +410,11 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       if (result) {
         const target = writeCells().find(c => c.key === selected)!
         lines.push(
-          h('strong', { className: result.passed ? 'pass' : 'fail' }, `'${target.char}' ${result.passed ? '✓ 잘 썼어요' : '✕ 다시 해 봐요'}`),
+          h('strong', { className: result.passed ? 'pass' : 'fail' }, `'${target.char}' ${result.passed ? t('✓ 잘 썼어요') : t('✕ 다시 해 봐요')}`),
           ...result.feedback.map(i => h('p', {}, i.message)))
         if (testing) {
           const out = excluded.has(target.key)
-          lines.push(button(out ? '이 칸 넣기' : '이 칸 빼기', () => {
+          lines.push(button(out ? t('이 칸 넣기') : t('이 칸 빼기'), () => {
             excluded[out ? 'delete' : 'add'](target.key)
             paintMarks()
             renderMessage()
@@ -422,13 +423,13 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       } else {
         const passed = [...results.values()].filter(r => r.passed).length
         const left = lesson ? paper.unjudged(verdicts[mode].keys()) : 0
-        if (completed) lines.push(h('strong', { className: 'pass' }, '✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.'))
+        if (completed) lines.push(h('strong', { className: 'pass' }, t('✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.')))
         lines.push(
-          h('p', {}, results.size
-            ? `${results.size}${paper.count} 중 ${passed}${paper.count}을 잘 썼어요. ${paper.count}을 누르면 고칠 점이 보여요.`
-            : paper.noJudge),
+          h('p', {}, !results.size ? paper.noJudge
+            : paper.unit === 'cell' ? t('{n}칸 중 {passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.', { n: results.size, passed })
+            : t('{n}낱말 중 {passed}낱말을 잘 썼어요. 낱말을 누르면 고칠 점이 보여요.', { n: results.size, passed })),
           ...(left > 0 && results.size && !everDone
-            ? [h('p', {}, `${paper.left(left)} ${pages.length > 1 ? '쪽마다 ' : ''}다 쓰고 '다 썼어요'를 누르면 ✓ 완료 표시가 돼요.`)]
+            ? [h('p', {}, `${paper.left(left)} ${pages.length > 1 ? t('쪽마다 다 쓰고 "다 썼어요"를 누르면 ✓ 완료 표시가 돼요.') : t('다 쓰고 "다 썼어요"를 누르면 ✓ 완료 표시가 돼요.')}`)]
             : []),
           ...summary.map(s => h('p', {}, s)))
       }
@@ -439,18 +440,18 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   function render() {
     const settings = store.settings()
     live.classList.toggle('closed', !!results)
-    modes.replaceChildren(...(testing ? [] : MODES.map(([id, label]) => button(label, () => setMode(id), id === mode ? 'on' : ''))))
+    modes.replaceChildren(...(testing ? [] : MODES.map(([id, label]) => button(t(label), () => setMode(id), id === mode ? 'on' : ''))))
 
     if (results) {
       const failed = writeCells().filter(c => results!.get(c.key)?.passed === false)
       tools.replaceChildren(
         ...(testing
-          ? [button('저장', save, 'main'), button('버리기', () => show(() => ink().clear(writeCells().map(c => c.key))))]
+          ? [button(t('저장'), save, 'main'), button(t('버리기'), () => show(() => ink().clear(writeCells().map(c => c.key))))]
           : [
               ...(completed
                 ? [
-                    button('다음 글', () => lesson!.next(), 'main'),
-                    button('다시 연습', () => show(() => {
+                    button(t('다음 글'), () => lesson!.next(), 'main'),
+                    button(t('다시 연습'), () => show(() => {
                       ink().clear(ink().written())
                       page = 0
                       build()
@@ -458,8 +459,8 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
                     })),
                   ]
                 : []),
-              button('이어서 쓰기', () => show(() => {}), completed ? '' : 'main'),
-              ...(failed.length ? [button('틀린 칸 다시 쓰기', () => show(() => ink().clear(failed.map(c => c.key))))] : []),
+              button(t('이어서 쓰기'), () => show(() => {}), completed ? '' : 'main'),
+              ...(failed.length ? [button(t('틀린 칸 다시 쓰기'), () => show(() => ink().clear(failed.map(c => c.key))))] : []),
             ]))
     } else {
       const pen = (value: PenKind, label: string) =>
@@ -478,7 +479,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
           render()
         }, `color ${chosen ? 'on' : ''}`)
         swatch.style.background = value
-        swatch.setAttribute('aria-label', `${i + 1}번 색 ${value}`)
+        swatch.setAttribute('aria-label', t('{n}번 색 {value}', { n: i + 1, value }))
         swatch.setAttribute('aria-pressed', String(chosen))
         return swatch
       }
@@ -502,24 +503,24 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       dot.style.width = dot.style.height = `${style.width * NIB * settings.width}px`
       dot.style.background = style.color
       nib.setAttribute('role', 'img')
-      nib.setAttribute('aria-label', `펜 굵기 ${PEN_WIDTHS.indexOf(settings.width) + 1}단계`)
+      nib.setAttribute('aria-label', t('펜 굵기 {n}단계', { n: PEN_WIDTHS.indexOf(settings.width) + 1 }))
       tools.replaceChildren(
         ...(testing
           ? [h('div', { className: 'group' }, ...(Object.keys(LABELS) as Label[]).map(l =>
-              button(LABELS[l], () => (testing.setLabel(l), render()), testing.label() === l ? 'on' : '')))]
+              button(t(LABELS[l]), () => (testing.setLabel(l), render()), testing.label() === l ? 'on' : '')))]
           : []),
-        h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, name)),
-          button('지우개', () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
-        h('div', { className: 'group' }, ...settings.colors.map(color), button('색 바꾸기', () => ((eraser = false), openColors(), render()))),
-        h('div', { className: 'group' }, thickness('펜 가늘게', -1), nib, thickness('펜 굵게', 1)),
+        h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, t(name))),
+          button(t('지우개'), () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
+        h('div', { className: 'group' }, ...settings.colors.map(color), button(t('색 바꾸기'), () => ((eraser = false), openColors(), render()))),
+        h('div', { className: 'group' }, thickness(t('펜 가늘게'), -1), nib, thickness(t('펜 굵게'), 1)),
         h('div', { className: 'group' },
-          button('되돌리기', () => (ink().undo(), paintInk())),
-          button('지우기', () => (ink().clear(inkCells().map(c => c.key)), paintInk()))),
-        h('div', { className: 'group' }, size('칸 작게', -1), size('칸 크게', 1)),
+          button(t('되돌리기'), () => (ink().undo(), paintInk())),
+          button(t('지우기'), () => (ink().clear(inkCells().map(c => c.key)), paintInk()))),
+        h('div', { className: 'group' }, size(t('칸 작게'), -1), size(t('칸 크게'), 1)),
         h('div', { className: 'group' },
           // 혼자 쓰기에서는 본보기를 보여주지 않는다
-          mode === 'blank' ? button('문장 보기', reveal) : paper.strokeOrder ? button('획순 보기', openPopup) : null,
-          button('다 썼어요', check, 'main')))
+          mode === 'blank' ? button(t('문장 보기'), reveal) : paper.strokeOrder ? button(t('획순 보기'), openPopup) : null,
+          button(t('다 썼어요'), check, 'main')))
     }
 
     pager.replaceChildren()
@@ -532,16 +533,16 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
         control.disabled = to < 0 || to >= pages.length
         return control
       }
-      pager.append(turn('◀', page - 1), h('span', {}, `${page + 1} / ${pages.length}쪽`), turn('▶', page + 1))
+      pager.append(turn('◀', page - 1), h('span', {}, t('{n} / {total}쪽', { n: page + 1, total: pages.length })), turn('▶', page + 1))
     }
-    if (learn) pager.append(button('배우기', openLearn))
-    if (lesson) pager.append(button(everDone ? '완료 해제' : '완료 표시', toggleDone), button('다른 글', lesson.next))
+    if (learn) pager.append(button(t('배우기'), openLearn))
+    if (lesson) pager.append(button(everDone ? t('완료 해제') : t('완료 표시'), toggleDone), button(t('다른 글'), lesson.next))
     renderSource()
     renderMessage()
   }
 
   root.replaceChildren(
-    h('header', {}, button('← 목록', onExit), modes, pager),
+    h('header', {}, button(t('← 목록'), onExit), modes, pager),
     source,
     h('main', { className: `practice ${store.settings().leftHanded ? 'left' : ''}` }, h('aside', {}, tools, message), wrap),
   )
@@ -560,7 +561,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   observer.observe(wrap)
   window.addEventListener('resize', relayout)
   session.clear()
-  if (paper.load) notice = '글꼴을 불러오는 중이에요.'
+  if (paper.load) notice = t('글꼴을 불러오는 중이에요.')
   render()
   relayout()
   reveal()
@@ -571,7 +572,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       build()
     }, () => {
       if (closed) return
-      notice = '글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'
+      notice = t('글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')
       renderMessage()
     })
   }

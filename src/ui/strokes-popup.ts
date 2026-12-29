@@ -1,4 +1,5 @@
 import { getGlyph, hasGlyph } from '../data/glyphs.ts'
+import { t } from '../i18n.ts'
 import { button, h } from './dom.ts'
 import { animate } from './guide.ts'
 
@@ -20,9 +21,9 @@ export function strokesPopup(text: string, onClose: () => void): { node: HTMLEle
   const stop = () => animation?.stop()
   const node = h('div', { className: 'popup' },
     h('div', { className: 'panel' }, chips, canvas,
-      h('div', { className: 'group' }, button('다시 보기', play), button('닫기', () => (stop(), onClose()), 'main'))))
+      h('div', { className: 'group' }, button(t('다시 보기'), play), button(t('닫기'), () => (stop(), onClose()), 'main'))))
   node.setAttribute('role', 'dialog')
-  node.setAttribute('aria-label', '획순 보기')
+  node.setAttribute('aria-label', t('획순 보기'))
   // 화면에 붙은 뒤에야 크기를 알 수 있다
   requestAnimationFrame(play)
   return { node, stop }

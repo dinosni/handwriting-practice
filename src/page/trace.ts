@@ -1,6 +1,7 @@
 import { hasGlyph } from '../data/glyphs.ts'
 import { pathLength, resample } from '../grade/geometry.ts'
 import { MIN_STROKE, TRACE } from '../grade/thresholds.ts'
+import { t } from '../i18n.ts'
 import { isJapanese } from './chars.ts'
 import type { Level, Stroke, XY } from '../types.ts'
 import type { Ink } from './ink.ts'
@@ -70,14 +71,14 @@ export function traceMatch(
   const cover = glyph.filter(i => toInk[i] <= limit.reach).length / glyph.length
   const off = outside / points.length
 
-  const feedback = [{ message: `겹침 ${Math.round(cover * 100)}% · 벗어남 ${Math.round(off * 100)}%` }]
+  const feedback = [{ message: t('겹침 {cover}% · 벗어남 {off}%', { cover: Math.round(cover * 100), off: Math.round(off * 100) }) }]
   const short = cover < limit.cover
   const stray = off > limit.off
   if (short || stray) {
     feedback.push({
-      message: short && stray ? '흐린 글자를 벗어났고 다 덮지 못했어요. 선을 따라 천천히 써 보세요.'
-        : short ? '흐린 글자를 다 덮지 못했어요. 빠진 부분이 없는지 보세요.'
-        : '흐린 글자에서 벗어난 부분이 있어요. 선을 따라 천천히 써 보세요.',
+      message: short && stray ? t('흐린 글자를 벗어났고 다 덮지 못했어요. 선을 따라 천천히 써 보세요.')
+        : short ? t('흐린 글자를 다 덮지 못했어요. 빠진 부분이 없는지 보세요.')
+        : t('흐린 글자에서 벗어난 부분이 있어요. 선을 따라 천천히 써 보세요.'),
     })
   }
   return { cover, off, passed: !short && !stray, feedback }

@@ -1,4 +1,5 @@
 import type { Glyph, Layout, Part } from '../data/glyphs.ts'
+import { k, t } from '../i18n.ts'
 import type { Level, Stroke, XY } from '../types.ts'
 import { bbox, pathLength, resample } from './geometry.ts'
 import { matchStrokes, type Match } from './match.ts'
@@ -71,8 +72,8 @@ function cloudDistance(a: XY[][], b: XY[][]): number {
 }
 
 function positionMessage(dx: number, dy: number): string {
-  const side = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? '오른쪽으로' : '왼쪽으로') : dy > 0 ? '아래로' : '위로'
-  return `글자가 ${side} 치우쳤어요.`
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? t('글자가 오른쪽으로 치우쳤어요.') : t('글자가 왼쪽으로 치우쳤어요.')
+  return dy > 0 ? t('글자가 아래로 치우쳤어요.') : t('글자가 위로 치우쳤어요.')
 }
 
 /** 자음 이름(기역, 니은…)은 받침으로 끝나 '이', 모음 이름은 '가' */
@@ -88,7 +89,7 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
   const user = strokes
     .map(s => s.map(p => [p.x, p.y] as XY))
     .filter(s => s.length > 0 && pathLength(s) >= MIN_STROKE)
-  if (user.length === 0) return result([fix('empty', '글자를 써 주세요.')], glyph.layouts[0])
+  if (user.length === 0) return result([fix('empty', t('글자를 써 주세요.'))], glyph.layouts[0])
 
   const userBox = bbox(user)
   let layout = glyph.layouts[0]
@@ -104,8 +105,8 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
   const issues: Issue[] = []
   const box = bbox(layout.strokes)
   const ratio = longSide(userBox) / longSide(box)
-  if (ratio < limit.size[0]) issues.push(fix('size', '글자가 작아요. 칸을 더 채워 보세요.'))
-  if (ratio > limit.size[1]) issues.push(fix('size', '글자가 커요. 칸에 여유를 두세요.'))
+  if (ratio < limit.size[0]) issues.push(fix('size', t('글자가 작아요. 칸을 더 채워 보세요.')))
+  if (ratio > limit.size[1]) issues.push(fix('size', t('글자가 커요. 칸에 여유를 두세요.')))
   const dx = userBox.cx - box.cx
   const dy = userBox.cy - box.cy
   if (Math.hypot(dx, dy) > limit.center) issues.push(fix('position', positionMessage(dx, dy)))
@@ -114,16 +115,16 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
 
   if (!match) {
     const wanted = glyph.layouts[0].strokes.length
-    issues.push(fix('strokeCount', user.length < wanted ? `${wanted}획으로 나눠 써 보세요.` : `${wanted}획으로 써 보세요.`))
+    issues.push(fix('strokeCount', user.length < wanted ? t('{n}획으로 나눠 써 보세요.', { n: wanted }) : t('{n}획으로 써 보세요.', { n: wanted })))
     if (cloudDistance(aligned, layout.strokes) > limit.shape) {
-      issues.push(fix('shape', '모양을 본보기와 비교해 보세요.'))
+      issues.push(fix('shape', t('모양을 본보기와 비교해 보세요.')))
     }
     return result(issues, layout)
   }
 
   const tilt = measureTilt(aligned, layout, match)
   if (Math.abs(tilt) > limit.tilt) {
-    issues.push(fix('tilt', '획이 기울었어요. 가로는 수평, 세로는 수직으로 그어 보세요.'))
+    issues.push(fix('tilt', t('획이 기울었어요. 가로는 수평, 세로는 수직으로 그어 보세요.')))
     aligned = rotate(aligned, -tilt, box)
     match = matchStrokes(aligned, layout.strokes)
   }
@@ -136,7 +137,8 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
       const r = longSide(bbox(own)) / longSide(bbox(layout.strokes.slice(part.from, part.to)))
       if (r >= limit.part && r <= 1 / limit.part) continue
       flagged.add(part)
-      issues.push(fix('proportion', `${part.label} ${part.jamo}${particle(part.jamo)} ${r < 1 ? '작아요' : '커요'}.`))
+      const named = { part: t(part.label), jamo: part.jamo, particle: particle(part.jamo) }
+      issues.push(fix('proportion', r < 1 ? t('{part} {jamo}{particle} 작아요.', named) : t('{part} {jamo}{particle} 커요.', named)))
     }
   }
 
@@ -151,20 +153,21 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
   const badShape = far || !!turned
   if (badShape) {
     const part = turned ?? worst!.part
-    const name = part.label === '자모' ? '' : `${part.label} ${part.jamo}의 `
-    issues.push(fix('shape', `${name}모양을 본보기와 비교해 보세요.`))
+    issues.push(fix('shape', part.label === k('자모')
+      ? t('모양을 본보기와 비교해 보세요.')
+      : t('{part} {jamo}의 모양을 본보기와 비교해 보세요.', { part: t(part.label), jamo: part.jamo })))
   }
 
   // 획순·방향 안내는 모양이 맞을 때만 뜻이 있다
   if (!badShape) {
     if (order.some((j, i) => j !== i)) {
-      issues.push(advice('strokeOrder', '권장 순서가 있어요. 획순 보기를 눌러 확인해 보세요.'))
+      issues.push(advice('strokeOrder', t('권장 순서가 있어요. 획순 보기를 눌러 확인해 보세요.')))
     }
-    const k = reversed.indexOf(true)
-    if (k >= 0) {
-      issues.push(advice('strokeDirection', isClosed(layout.strokes[k])
-        ? `${k + 1}번째 획(동그라미)은 왼쪽으로 돌려 써 보세요.`
-        : `${k + 1}번째 획은 반대쪽에서 시작해 보세요.`))
+    const at = reversed.indexOf(true)
+    if (at >= 0) {
+      issues.push(advice('strokeDirection', isClosed(layout.strokes[at])
+        ? t('{n}번째 획(동그라미)은 왼쪽으로 돌려 써 보세요.', { n: at + 1 })
+        : t('{n}번째 획은 반대쪽에서 시작해 보세요.', { n: at + 1 })))
     }
   }
   return result(issues, layout)
