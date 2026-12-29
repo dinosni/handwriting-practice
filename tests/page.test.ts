@@ -124,3 +124,27 @@ test('글 위에 보여주는 말은 반복해 채운 칸이 아니라 원래 �
   const long = layoutPages('가나 다라 마', 2, 2, 'trace')
   expect(shownText(long, 1, '가나 다라 마')).toBe('마')
 })
+
+test('칸이 커져 반복 수가 줄어도 쓴 글씨는 같은 글자 칸에 남는다', () => {
+  const text = '아침 햇살'
+  const last = layoutPages(text, 12, 4, 'trace')[0].filter(c => c.char).at(-1)!
+  const found = layoutPages(text, 6, 2, 'trace', [last.key]).flat().find(c => c.key === last.key)
+  expect(found?.char).toBe(last.char)
+  const single = layoutPages('ㄱ', 3, 2, 'trace', [20]).flat().find(c => c.key === 20)
+  expect(single?.char).toBe('ㄱ')
+})
+test('남는 빈칸의 낙서는 배치가 바뀌어도 글자 칸으로 옮겨 가지 않는다', () => {
+  const text = '아침 햇살'
+  const leftover = layoutPages(text, 8, 1, 'trace')[0].filter(c => c.col >= 5).map(c => c.key)
+  const textKeys = layoutPages(text, 8, 4, 'trace').flat().filter(c => c.char).map(c => c.key)
+  expect(leftover.filter(k => textKeys.includes(k))).toEqual([])
+  // 빈칸에 쓴 것 때문에 쪽이 늘어나지 않는다
+  expect(layoutPages(text, 8, 1, 'trace', leftover)).toHaveLength(1)
+})
+test('쓴 자리 목록에는 지금 획이 있는 자리만 있다', () => {
+  const ink = createInk()
+  const stroke = [{ x: 0, y: 0, p: 0.5, tilt: 0, t: 0 }]
+  ink.add(3, stroke); ink.add(7, stroke)
+  ink.clear([3])
+  expect(ink.written()).toEqual([7])
+})

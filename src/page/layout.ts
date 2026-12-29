@@ -3,6 +3,9 @@ export type Mode = 'trace' | 'copy' | 'blank'
 /** key는 글에서 몇 번째 자리인지. 칸 수가 바뀌어도 같아서 쓴 글씨가 따라온다. */
 export type Cell = { row: number; col: number; char: string; kind: 'write' | 'model'; key: number }
 
+/** 남는 빈칸의 자리 번호는 여기부터. 글의 자리와 겹치지 않는다. */
+const BLANK = 1_000_000
+
 type Placed = { line: number; col: number; char: string; key: number }
 
 /** 빈칸을 포함한 글자열을 cols칸 줄로 흘린다. 줄 맨 앞의 띄어쓰기는 자리만 쓰고 칸은 쓰지 않는다. */
@@ -18,25 +21,27 @@ function flow(chars: string[], cols: number): Placed[] {
   return out
 }
 
-/** 한 쪽에 다 들어가면 통째로 반복해 채울 글자열을 만든다 */
-function repeat(chars: string[], cols: number, lines: number): string[] {
+/** 한 쪽에 다 들어가면 통째로 반복해 채울 글자열을 만든다. 이미 쓴 자리(atLeast)까지는 쪽을 넘겨서라도 잇는다. */
+function repeat(chars: string[], cols: number, lines: number, atLeast: number): string[] {
   const fits = (list: string[]) => (flow(list, cols).at(-1)?.line ?? 0) < lines
   // 한 글자 연습은 띄어 쓰지 않고 모든 칸을 채운다
-  if (chars.length === 1) return Array.from({ length: cols * lines }, () => chars[0])
+  if (chars.length === 1) return Array.from({ length: Math.max(cols * lines, atLeast) }, () => chars[0])
   let out = chars
-  while (fits(out) && fits([...out, ' ', ...chars])) out = [...out, ' ', ...chars]
+  while ((fits(out) && fits([...out, ' ', ...chars])) || out.length < atLeast) out = [...out, ' ', ...chars]
   return out
 }
 
-export function layoutPages(text: string, cols: number, rows: number, mode: Mode): Cell[][] {
+/** written은 획이 있는 자리들 */
+export function layoutPages(text: string, cols: number, rows: number, mode: Mode, written: number[] = []): Cell[][] {
   // 보고 쓰기는 본보기 줄과 쓰는 줄이 한 벌이다
   const step = mode === 'copy' && rows > 1 ? 2 : 1
   const lines = Math.max(1, Math.floor(rows / step))
-  const chars = repeat([...text], cols, lines)
+  const atLeast = written.reduce((max, key) => (key < BLANK ? Math.max(max, key + 1) : max), 0)
+  const chars = repeat([...text], cols, lines, atLeast)
   const placed = flow(chars, cols)
   const count = Math.floor((placed.at(-1)?.line ?? 0) / lines) + 1
 
-  let next = chars.length
+  let next = BLANK
   return Array.from({ length: count }, (_, page) => {
     const cells: Cell[] = []
     const used = new Set<number>()

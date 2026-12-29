@@ -69,7 +69,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
   const ink = () => inks[mode]
   const cells = () => pages[page] ?? []
   const writeCells = () => cells().filter(c => c.kind === 'write')
-  const lookOf = (pen: PenKind, color: string): Look => ({ color, nib: 1.4 * window.devicePixelRatio })
+  const lookOf = (color: string): Look => ({ color, nib: 1.4 * window.devicePixelRatio })
 
   function at(cellAt: Cell, draw: () => void, ctx: CanvasRenderingContext2D) {
     ctx.save()
@@ -109,7 +109,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
 
   function drawCellStroke(c: Cell, s: Stroke) {
     const look = looks.get(s)!
-    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, lookOf(look.pen, look.color)), inkCtx)
+    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, lookOf(look.color)), inkCtx)
   }
 
   function paintInk() {
@@ -164,7 +164,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
       return
     }
     const { pen, color } = store.settings()
-    drawStroke(liveCtx, current, pen, scale / 100, drawn, lookOf(pen, color))
+    drawStroke(liveCtx, current, pen, scale / 100, drawn, lookOf(color))
     drawn = current.length
   }
 
@@ -233,7 +233,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
 
   /** 지금 방식과 칸 수로 쪽을 다시 나눠 그린다 */
   function build() {
-    pages = layoutPages(text, cols, rows, mode)
+    pages = layoutPages(text, cols, rows, mode, ink().written())
     page = Math.min(page, pages.length - 1)
     paint()
   }

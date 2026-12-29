@@ -46,6 +46,8 @@ export function createInk() {
 
   return {
     of,
+    /** 획이 있는 자리들 */
+    written: (): number[] => [...cells.keys()].filter(key => of(key).length),
     add(key: number, stroke: Stroke) {
       history.push({ apply: remember([key]) })
       cells.set(key, [...of(key), stroke])
