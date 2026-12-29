@@ -392,6 +392,8 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn
       ...(reading && !covered ? [h('small', {}, reading)] : []),
       ...(note ? [h('small', {}, note)] : []))
     source.classList.toggle('done', everDone)
+    // 읽기가 있으면 한 줄이 더 든다. 가려도 높이는 그대로라 종이가 움직이지 않는다
+    source.classList.toggle('tall', !!reading)
   }
 
   function renderMessage() {

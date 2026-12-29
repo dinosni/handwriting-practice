@@ -14,11 +14,13 @@ export type Measure = { measure(word: string): number; space: number }
 
 type Placed = { line: number; x: number; pad: number; w: number; char: string; key: number }
 
-function flow(words: string[], { measure, space }: Measure, width: number): Placed[] {
+/** count는 반복하기 전 글의 낱말 수. 반복마다 새 줄에서 시작한다 */
+function flow(words: string[], { measure, space }: Measure, width: number, count: number): Placed[] {
   let line = 0
   let right = 0
   return words.map((char, key) => {
     const word = measure(char)
+    if (right && key % count === 0) [line, right] = [line + 1, 0]
     // 줄의 첫 낱말은 왼쪽 여백까지, 다음 낱말은 띄어쓰기의 절반씩을 갖는다
     let pad = right ? space / 2 : MARGIN
     if (right && right + pad + word > width - MARGIN) [line, right, pad] = [line + 1, 0, MARGIN]
@@ -30,7 +32,7 @@ function flow(words: string[], { measure, space }: Measure, width: number): Plac
 
 /** 한 쪽에 다 들어가면 통째로 반복해 채운다. 이미 쓴 낱말(atLeast)까지는 쪽을 넘겨서라도 잇는다. */
 function repeat(words: string[], font: Measure, width: number, lines: number, atLeast: number): string[] {
-  const fits = (list: string[]) => (flow(list, font, width).at(-1)?.line ?? 0) < lines
+  const fits = (list: string[]) => (flow(list, font, width, words.length).at(-1)?.line ?? 0) < lines
   let out = words
   for (let n = 1; n < MAX_REPEAT && ((fits(out) && fits([...out, ...words])) || out.length < atLeast); n++) out = [...out, ...words]
   return out
@@ -42,7 +44,7 @@ export function layoutLines(words: string[], font: Measure, width: number, rows:
   const step = mode === 'copy' && rows > 1 ? 2 : 1
   const lines = Math.max(1, Math.floor(rows / step))
   const atLeast = written.reduce((max, key) => (key < BLANK ? Math.max(max, key + 1) : max), 0)
-  const placed = flow(repeat(words, font, width, lines, atLeast), font, width)
+  const placed = flow(repeat(words, font, width, lines, atLeast), font, width, words.length)
   const count = Math.floor((placed.at(-1)?.line ?? 0) / lines) + 1
 
   return Array.from({ length: count }, (_, page) => Array.from({ length: rows }, (_, row): Box[] => {

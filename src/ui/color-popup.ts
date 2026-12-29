@@ -21,15 +21,15 @@ export function colorPopup(current: string, onPick: (color: string) => void, onC
 
   /** from은 값을 바꾼 곳. 그 칸은 다시 쓰지 않는다 */
   function show(from?: 'rgb') {
+    // 스펙트럼은 늘 가장 밝게 그린다. 검정을 쓰던 중에 열어도 색이 보여야 고를 수 있다
     const spectrum = ctx.createLinearGradient(0, 0, canvas.width, 0)
-    for (let i = 0; i <= 6; i++) spectrum.addColorStop(i / 6, rgbToHex(...hsvToRgb(i * 60, 1, value)))
+    for (let i = 0; i <= 6; i++) spectrum.addColorStop(i / 6, rgbToHex(...hsvToRgb(i * 60, 1, 1)))
     ctx.fillStyle = spectrum
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    // 아래로 갈수록 채도가 낮아져 흰색(어두우면 회색)이 된다
+    // 아래로 갈수록 채도가 낮아져 흰색이 된다
     const fade = ctx.createLinearGradient(0, 0, 0, canvas.height)
-    const [r, g, b] = hsvToRgb(0, 0, value)
-    fade.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`)
-    fade.addColorStop(1, `rgb(${r}, ${g}, ${b})`)
+    fade.addColorStop(0, 'rgba(255, 255, 255, 0)')
+    fade.addColorStop(1, '#ffffff')
     ctx.fillStyle = fade
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     // 고른 자리: 어느 색 위에서도 보이도록 흰 테와 검은 테를 겹친다

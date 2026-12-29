@@ -9,7 +9,7 @@ const isRow = (line: string) => /^\| [KEJ]\d{3} /.test(line)
 // " / "는 시의 줄 나눔, "(중략)"은 건너뛴 곳이라 쓰지 않는다
 const written = (text: string) => text.replaceAll(' / ', ' ').replaceAll('(중략) ', '')
 
-type Entry = { id: string; level: string; theme: string; text: string; audience?: string; reading?: string; meaning?: string; words?: string[][]; grammar?: string }
+type Entry = { id: string; level: string; theme: string; text: string; audience?: string; reading?: string; structure?: string; meaning?: string; words?: string[][]; grammar?: string }
 const entries = new Map<string, Entry>()
 const add = (entry: Entry) => {
   if (entries.has(entry.id)) throw new Error(`번호가 겹쳐요: ${entry.id}`)
@@ -68,11 +68,23 @@ for (const language of ['한글', '영어', '일본어']) {
   }
 }
 
+// 학습/구문-<언어>.md: 번호·구문 분석
+for (const language of ['한글', '영어', '일본어']) {
+  const file = `학습/구문-${language}.md`
+  for (const line of read(file)) {
+    if (!isRow(line)) continue
+    const cells = cellsOf(line)
+    const entry = entries.get(cells[0])
+    if (!entry || entry.structure || cells.length !== 2) throw new Error(`${file} ${cells[0]}: 없는 번호이거나 두 번 나왔거나 칸 수가 달라요`)
+    entry.structure = cells[1]
+  }
+}
+
 const quote = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
 const source = (e: Entry) => {
   if (!e.audience || !e.meaning || !e.words || !e.grammar) throw new Error(`${e.id}: 단계나 설명이 없어요`)
   const words = e.words.map(pair => `[${pair.map(quote).join(', ')}]`).join(', ')
-  return `  { id: ${quote(e.id)}, level: ${quote(e.level)}, audience: ${quote(e.audience)}, theme: ${quote(e.theme)}, text: ${quote(e.text)},${e.reading ? ` reading: ${quote(e.reading)},` : ''} meaning: ${quote(e.meaning)}, words: [${words}], grammar: ${quote(e.grammar)} },`
+  return `  { id: ${quote(e.id)}, level: ${quote(e.level)}, audience: ${quote(e.audience)}, theme: ${quote(e.theme)}, text: ${quote(e.text)},${e.reading ? ` reading: ${quote(e.reading)},` : ''}${e.structure ? ` structure: ${quote(e.structure)},` : ''} meaning: ${quote(e.meaning)}, words: [${words}], grammar: ${quote(e.grammar)} },`
 }
 const all = [...entries.values()].sort((a, b) => a.id.localeCompare(b.id))
 const korean = all.filter(e => e.id.startsWith('K')).map(source)
@@ -82,8 +94,8 @@ const japanese = all.filter(e => e.id.startsWith('J')).map(source)
 writeFileSync(new URL('../src/data/phrases.ts', import.meta.url), `import type { Audience } from '../audience.ts'
 
 export type PhraseLevel = 'word' | 'sentence' | 'passage'
-/** level은 길이, audience는 단계. reading(일본어 읽기)·meaning·words·grammar는 배우기 카드에 나온다 */
-export type Phrase = { id: string; level: PhraseLevel; audience: Audience; theme: string; text: string; reading?: string; meaning: string; words: [string, string][]; grammar: string }
+/** level은 길이, audience는 단계. structure(구문 분석)·reading(일본어 읽기)·meaning·words·grammar는 배우기 카드에 나온다 */
+export type Phrase = { id: string; level: PhraseLevel; audience: Audience; theme: string; text: string; reading?: string; structure?: string; meaning: string; words: [string, string][]; grammar: string }
 
 /** scripts/phrases.ts로 만들므로 직접 고치지 않는다. */
 export const PHRASES: Phrase[] = [

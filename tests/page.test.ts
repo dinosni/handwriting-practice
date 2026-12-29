@@ -10,13 +10,18 @@ import { scale, shift, write } from './helpers.ts'
 const at = (page: Cell[], row: number, col: number) => page.find(c => c.row === row && c.col === col)!
 const rowText = (page: Cell[], row: number, cols: number) => Array.from({ length: cols }, (_, col) => at(page, row, col).char || '·').join('')
 
-test('짧은 말은 통째로 반복해 한 쪽을 채운다', () => {
+test('짧은 말은 반복할 때마다 새 줄에서 시작해, 한 줄에 두 번 들어가지 않는다', () => {
   const [page, ...rest] = layoutPages('아침 햇살', 7, 2, 'trace')
   expect(rest).toHaveLength(0)
   expect(page).toHaveLength(14)
-  // 원고지처럼 이어 쓰고, 다 들어가지 않는 세 번째 반복은 쓰지 않는다
-  expect([0, 1].map(r => rowText(page, r, 7))).toEqual(['아침·햇살·아', '침·햇살···'])
+  expect([0, 1].map(r => rowText(page, r, 7))).toEqual(['아침·햇살··', '아침·햇살··'])
   expect(new Set(page.map(c => c.key)).size).toBe(14)
+})
+test('두 줄에 걸치는 문장도 다음 반복은 새 줄에서 시작한다', () => {
+  const [page, ...rest] = layoutPages('가나 다라', 4, 5, 'trace')
+  // 다 들어가지 않는 세 번째 반복은 쓰지 않는다
+  expect(rest).toHaveLength(0)
+  expect([0, 1, 2, 3, 4].map(r => rowText(page, r, 4))).toEqual(['가나·다', '라···', '가나·다', '라···', '····'])
 })
 test('줄 맨 앞의 띄어쓰기는 칸을 쓰지 않는다', () => {
   const [page] = layoutPages('가나 다라', 2, 4, 'trace')
@@ -170,7 +175,9 @@ test('넓은 종이에서도 글은 다섯 번까지만 반복하고, 남는 칸
   for (const mode of ['trace', 'copy'] as const) {
     const [page, ...rest] = layoutPages('가나', 13, 20, mode)
     expect(rest).toHaveLength(0)
-    expect(page.filter(c => c.kind === 'write' && c.char === '가')).toHaveLength(5)
+    const written = page.filter(c => c.kind === 'write' && c.char === '가')
+    expect(written).toHaveLength(5)
+    expect(new Set(written.map(c => c.row)).size).toBe(5)
     expect(page).toHaveLength(13 * 20)
   }
 })

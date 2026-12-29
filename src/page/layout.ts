@@ -13,12 +13,19 @@ type Placed = { line: number; col: number; char: string; key: number }
 /** 낱말·문장·짧은 글이 반복되는 가장 많은 횟수 */
 export const MAX_REPEAT = 5
 
+/** 반복과 반복 사이의 자리. 띄어쓰기처럼 자리 번호 하나를 쓰고, 다음 글을 새 줄에서 시작하게 한다 */
+const NEXT_LINE = '\n'
+
 /** 빈칸을 포함한 글자열을 cols칸 줄로 흘린다. 줄 맨 앞의 띄어쓰기는 자리만 쓰고 칸은 쓰지 않는다. */
 function flow(chars: string[], cols: number): Placed[] {
   const out: Placed[] = []
   let line = 0
   let col = 0
   chars.forEach((char, key) => {
+    if (char === NEXT_LINE) {
+      if (col) [line, col] = [line + 1, 0]
+      return
+    }
     if (char === ' ' && col === 0) return
     out.push({ line, col, char: char === ' ' ? '' : char, key })
     if (++col === cols) [line, col] = [line + 1, 0]
@@ -32,7 +39,7 @@ function repeat(chars: string[], cols: number, lines: number, atLeast: number): 
   // 한 글자 연습은 띄어 쓰지 않고 모든 칸을 채운다
   if (chars.length === 1) return Array.from({ length: Math.max(cols * lines, atLeast) }, () => chars[0])
   let out = chars
-  for (let n = 1; n < MAX_REPEAT && ((fits(out) && fits([...out, ' ', ...chars])) || out.length < atLeast); n++) out = [...out, ' ', ...chars]
+  for (let n = 1; n < MAX_REPEAT && ((fits(out) && fits([...out, NEXT_LINE, ...chars])) || out.length < atLeast); n++) out = [...out, NEXT_LINE, ...chars]
   return out
 }
 
@@ -86,7 +93,7 @@ export function shownText(pages: Cell[][], page: number, text: string): string {
 /** 글에서 아직 판정받지 않은 글자 자리의 수. 반복해 채운 칸에서 받은 것도 센다. */
 export function unjudged(text: string, judged: number[]): number {
   const chars = [...text]
-  // 반복해 채울 때는 글 사이에 빈칸 하나가 들어간다
+  // 반복해 채울 때는 글 사이에 자리 하나가 들어간다
   const done = new Set(judged.filter(key => key < BLANK).map(key => key % (chars.length + 1)))
   return chars.filter((char, i) => (/[가-힣]/.test(char) || isJapanese(char)) && !done.has(i)).length
 }

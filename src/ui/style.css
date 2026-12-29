@@ -49,6 +49,7 @@ button:disabled { opacity: 0.5; }
 .source { height: 3.2em; overflow-y: auto; margin-bottom: 8px; text-align: center; font-size: 1.15rem; line-height: 1.5; word-break: keep-all; }
 .source.done::before { content: '✓ 완료  '; color: #2e7d32; font-weight: bold; }
 .source small { display: block; font-size: 0.85rem; color: #777; }
+.source.tall { height: 4.8em; }
 .pager { display: flex; align-items: center; gap: 8px; min-width: 150px; justify-content: flex-end; }
 .practice { display: flex; gap: 12px; align-items: flex-start; }
 .practice.left { flex-direction: row-reverse; }
@@ -108,3 +109,7 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 .learn p, .learn ul { margin: 0; }
 .learn ul { padding-left: 18px; }
 .learn button { align-self: center; margin-top: 12px; }
+.learn .sentence { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-bottom: 8px; }
+.learn .chunk { display: flex; flex-direction: column; align-items: center; padding: 0 4px; border-bottom: 2px solid #c9d0ea; }
+.learn .chunk small { font-size: 0.75rem; color: #1b2a6b; }
+.learn .note { align-self: center; color: #666; }

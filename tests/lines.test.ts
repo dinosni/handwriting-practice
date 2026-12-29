@@ -28,11 +28,11 @@ test('상자는 종이를 빈틈도 겹침도 없이 덮는다', () => {
     }
   }
 })
-test('짧은 말은 통째로 반복해 한 쪽을 채우고, 번호를 낱말 수로 나누면 몇 번째 낱말인지 안다', () => {
+test('짧은 말은 새 줄마다 한 번씩 반복하고, 번호를 낱말 수로 나누면 몇 번째 낱말인지 안다', () => {
   const [page, ...rest] = lay('go up', 250, 3)
   expect(rest).toHaveLength(0)
-  expect(lines(page)).toEqual(['go up go ·', 'up go up ·', 'go up ·'])
-  expect(page.filter(b => b.char).map(b => b.key)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  expect(lines(page)).toEqual(['go up ·', 'go up ·', 'go up ·'])
+  expect(page.filter(b => b.char).map(b => b.key)).toEqual([0, 1, 2, 3, 4, 5])
 })
 test('긴 글은 여러 쪽으로 나눈다', () => {
   const pages = lay('aaaa bbbb cccc', 150, 2)
@@ -41,12 +41,12 @@ test('긴 글은 여러 쪽으로 나눈다', () => {
 test('보고 쓰기는 본보기 줄 아래에 빈 줄이 오고, 혼자 쓰기는 모두 빈 줄', () => {
   const [copy] = lay('go up', 250, 4, 'copy')
   expect([0, 1].map(r => copy.filter(b => b.y === r * ROW).map(b => [b.kind, b.char]))).toEqual([
-    [['model', 'go'], ['model', 'up'], ['model', 'go'], ['model', '']],
+    [['model', 'go'], ['model', 'up'], ['model', '']],
     [['write', '']],
   ])
   const [blank] = lay('go up', 250, 2, 'blank')
   // 빈 줄에는 그려지지 않는 그 줄의 낱말이 남아, 위에 보여줄 말을 알 수 있다
-  expect(blank.map(b => [b.kind, b.char, b.w])).toEqual([['write', 'go up go', 250], ['write', 'up go up', 250]])
+  expect(blank.map(b => [b.kind, b.char, b.w])).toEqual([['write', 'go up', 250], ['write', 'go up', 250]])
   // 빈 줄의 번호는 낱말 번호와 겹치지 않는다
   expect(blank.every(b => b.key >= 1_000_000)).toBe(true)
   expect(new Set(copy.filter(b => b.kind === 'write').map(b => b.key)).size).toBe(2)
@@ -74,5 +74,6 @@ test('획은 가운데가 있는 상자에 넣고, 글자가 시작하는 곳을
 test('4선 노트에서도 글은 다섯 번까지만 반복한다', () => {
   const [page] = lay('go up', 250, 20)
   expect(page.filter(b => b.char === 'go')).toHaveLength(5)
+  expect(lines(page).slice(0, 6)).toEqual(['go up ·', 'go up ·', 'go up ·', 'go up ·', 'go up ·', '·'])
   expect(lines(page).at(-1)).toBe('·')
 })
