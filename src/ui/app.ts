@@ -1,13 +1,15 @@
-import { PHRASES, type PhraseLevel } from '../data/phrases.ts'
+import { PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
+import { pickNext } from '../practice/pick.ts'
 import { createStore } from '../store.ts'
 import { testPanel } from '../testmode/panel.ts'
 import { createRecorder, type Label } from '../testmode/records.ts'
 import type { Level } from '../types.ts'
 import { button, h } from './dom.ts'
 import { pageScreen } from './page.ts'
+import { penCheckScreen } from './pen-check.ts'
 
 const LENGTHS: [PhraseLevel, string][] = [['word', '낱말'], ['sentence', '문장'], ['passage', '짧은 글']]
 
@@ -31,6 +33,9 @@ export function startApp(root: HTMLElement) {
   let label: Label = 'good'
   // 직접 입력한 말은 저장하지 않고 이 화면에만 남긴다
   let typed = ''
+  // 글 직접 고르기를 펼쳐 두었는가, 목록에 한 번 보여줄 말
+  let browsing = false
+  let notice = ''
 
   function settingsBar(): HTMLElement {
     const settings = store.settings()
@@ -49,23 +54,78 @@ export function startApp(root: HTMLElement) {
     leave = () => {}
     const mastered = new Set(store.mastered())
     const star = (text: string) => syllables(text).every(c => mastered.has(c)) ? ' ★' : ''
+    const done = new Set(store.done())
+    const message = notice
+    notice = ''
     root.replaceChildren(
       h('header', {}, h('h1', {}, '손글씨 연습'), settingsBar()),
       ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
-      h('p', {}, '쓸 글을 고르면 원고지 한 페이지가 열려요. ★는 혼자 쓰기까지 통과했다는 뜻이에요.'),
-      ...LENGTHS.flatMap(([length, title]) => [
-        h('h2', {}, title),
-        h('div', { className: `phrases ${length}` },
-          ...PHRASES.filter(p => p.level === length).map(p =>
-            h('button', { type: 'button', onclick: () => open(p.text) },
-              h('small', {}, p.theme), h('span', {}, p.text + star(p.text))))),
-      ]),
+      h('p', {}, '길이를 고르면 글이 하나씩 무작위로 나와요. 한 번 다 쓰면 ✓ 완료 표시가 돼요.'),
+      ...(message ? [h('p', { className: 'notice' }, message)] : []),
+      h('div', { className: 'lengths' }, ...LENGTHS.map(([length, title]) => lengthCard(length, title, done))),
+      repeatToggle(),
+      browse(done, star),
       h('h2', {}, '직접 입력'),
       textForm(),
       h('h2', {}, '자모와 글자'),
       h('div', { className: 'chars' },
         ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
+      h('p', {}, button('S펜 버튼 확인', () => {
+        leave()
+        window.scrollTo(0, 0)
+        leave = penCheckScreen(root, list)
+      })),
     )
+  }
+
+  function lengthCard(length: PhraseLevel, title: string, done: Set<string>): HTMLElement {
+    const pool = PHRASES.filter(p => p.level === length)
+    const count = pool.filter(p => done.has(p.id)).length
+    const finished = count === pool.length && !store.settings().includeDone
+    const again = () => {
+      if (!window.confirm(`${title} ${pool.length}개의 완료 표시를 지우고 처음부터 다시 할까요?`)) return
+      store.clearDone(pool.map(p => p.id))
+      start(length)
+    }
+    return h('button', { type: 'button', onclick: finished ? again : () => start(length) },
+      h('strong', {}, title),
+      h('small', {}, finished ? '✓ 모두 완료 · 눌러서 처음부터 다시' : `완료 ${count} / ${pool.length}`))
+  }
+
+  function repeatToggle(): HTMLElement {
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.checked = store.settings().includeDone
+    box.onchange = () => {
+      store.saveSettings({ ...store.settings(), includeDone: box.checked })
+      list()
+    }
+    return h('label', { className: 'repeat' }, box, ' 완료한 글도 다시 나오기')
+  }
+
+  function browse(done: Set<string>, star: (text: string) => string): HTMLElement {
+    const details = h('details', { open: browsing },
+      h('summary', {}, '글 직접 고르기'),
+      ...LENGTHS.flatMap(([length, title]) => [
+        h('h2', {}, title),
+        h('div', { className: `phrases ${length}` },
+          ...PHRASES.filter(p => p.level === length).map(p =>
+            h('button', { type: 'button', onclick: () => open(p.text, p), className: done.has(p.id) ? 'done' : '' },
+              h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme), h('span', {}, p.text + star(p.text))))),
+      ]))
+    details.ontoggle = () => (browsing = details.open)
+    return details
+  }
+
+  /** 그 길이에서 다음 글을 무작위로 연다. 남은 글이 없으면 목록으로 */
+  function start(length: PhraseLevel, current?: string) {
+    const next = pickNext(PHRASES.filter(p => p.level === length), new Set(store.done()), store.settings().includeDone, current)
+    if (next) {
+      open(next.text, next)
+      return
+    }
+    notice = `${LENGTHS.find(([id]) => id === length)![1]}을 모두 완료했어요.`
+    list()
   }
 
   function textForm(): HTMLElement {
@@ -89,7 +149,7 @@ export function startApp(root: HTMLElement) {
     }, input, h('button', { type: 'submit' }, '연습하기'), error)
   }
 
-  function open(text: string) {
+  function open(text: string, source?: Phrase) {
     if (testing && !tester) {
       window.alert('시험자 별명을 먼저 적어 주세요.')
       return
@@ -101,6 +161,9 @@ export function startApp(root: HTMLElement) {
       session,
       store,
       testing: testing ? { tester, recorder, label: () => label, setLabel: next => (label = next) } : null,
+      lesson: source && !testing
+        ? { done: store.done().includes(source.id), complete: () => store.markDone(source.id), next: () => start(source.level, source.id) }
+        : null,
       onExit: list,
     })
   }

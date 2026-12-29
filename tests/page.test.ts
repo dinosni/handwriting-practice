@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { getGlyph, hasGlyph } from '../src/data/glyphs.ts'
 import { gradePage, passedChars } from '../src/page/grade-page.ts'
 import { createInk, placeStroke, touches } from '../src/page/ink.ts'
-import { layoutPages, pageText, shownText, type Cell } from '../src/page/layout.ts'
+import { layoutPages, pageText, shownText, unwritten, type Cell } from '../src/page/layout.ts'
 import { pageSummary } from '../src/page/summary.ts'
 import type { Stroke, XY } from '../src/types.ts'
 import { scale, shift, write } from './helpers.ts'
@@ -147,4 +147,13 @@ test('쓴 자리 목록에는 지금 획이 있는 자리만 있다', () => {
   ink.add(3, stroke); ink.add(7, stroke)
   ink.clear([3])
   expect(ink.written()).toEqual([7])
+})
+
+test('글을 한 번 다 썼는지는 아직 안 쓴 한글 자리로 센다', () => {
+  // "아침, 햇살": 한글 자리는 0 1 4 5. 반복해 채운 두 번째 글의 자리는 7부터다
+  expect(unwritten('아침, 햇살', [])).toBe(4)
+  expect(unwritten('아침, 햇살', [0, 1, 4])).toBe(1)
+  expect(unwritten('아침, 햇살', [0, 8, 4, 12])).toBe(0)
+  // 빈칸의 낙서는 세지 않는다
+  expect(unwritten('아침', [1_000_000, 1_000_001])).toBe(2)
 })

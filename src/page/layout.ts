@@ -77,3 +77,11 @@ export function pageText(cells: Cell[]): string {
 export function shownText(pages: Cell[][], page: number, text: string): string {
   return pages.length > 1 ? pageText(pages[page]) : text
 }
+
+/** 글에서 아직 한 번도 쓰지 않은 한글 자리의 수. 반복해 채운 칸에 쓴 것도 센다. */
+export function unwritten(text: string, written: number[]): number {
+  const chars = [...text]
+  // 반복해 채울 때는 글 사이에 빈칸 하나가 들어간다
+  const done = new Set(written.filter(key => key < BLANK).map(key => key % (chars.length + 1)))
+  return chars.filter((char, i) => /[가-힣]/.test(char) && !done.has(i)).length
+}

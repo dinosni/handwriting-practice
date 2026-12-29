@@ -4,7 +4,7 @@ import { attach, type Session } from '../ink/input.ts'
 import { drawStroke, INK_COLORS, type Look, type PenKind } from '../ink/pens.ts'
 import { gradePage, passedChars } from '../page/grade-page.ts'
 import { createInk, placeStroke, touches, type Ink } from '../page/ink.ts'
-import { layoutPages, shownText, type Cell, type Mode } from '../page/layout.ts'
+import { layoutPages, shownText, unwritten, type Cell, type Mode } from '../page/layout.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { pageSummary } from '../page/summary.ts'
 import type { createStore } from '../store.ts'
@@ -24,11 +24,13 @@ export type PageOptions = {
   store: ReturnType<typeof createStore>
   /** 시험 모드에서 획을 모을 때만 */
   testing: { tester: string; recorder: ReturnType<typeof createRecorder>; label: () => Label; setLabel(label: Label): void } | null
+  /** 문구를 연습할 때: 완료 표시와 다음 글. 직접 입력과 글자 연습에는 없다 */
+  lesson: { done: boolean; complete(): void; next(): void } | null
   onExit(): void
 }
 
 /** 화면을 만들어 root에 붙이고, 떠날 때 부를 정리 함수를 돌려준다 */
-export function pageScreen(root: HTMLElement, { text, session, store, testing, onExit }: PageOptions): () => void {
+export function pageScreen(root: HTMLElement, { text, session, store, testing, lesson, onExit }: PageOptions): () => void {
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
@@ -44,6 +46,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
   let eraser = false
   let results: Map<number, GradeResult> | null = null
   let summary: string[] = []
+  // 이번에 채점하며 글을 다 쓴 것이 확인되었는가
+  let completed = false
+  let everDone = lesson?.done ?? false
   let selected: number | null = null
   let notice = ''
   let popup: ReturnType<typeof strokesPopup> | null = null
@@ -183,6 +188,12 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
   }
 
   function onInput() {
+    // 펜을 띄운 채 옆 버튼을 누르면 지우개와 펜을 바꾼다
+    if (session.takeClick()) {
+      eraser = !eraser
+      notice = eraser ? '지우개로 바꿨어요. 버튼을 한 번 더 누르면 펜이에요.' : '펜으로 바꿨어요.'
+      render()
+    }
     const rubbing = eraser || session.erasing()
     const current = session.current()
     if (current && rubbing) rub(current)
@@ -246,6 +257,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
   }
 
   function close() {
+    completed = false
     results = null
     selected = null
     excluded.clear()
@@ -309,6 +321,10 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
       template: result.layout.strokes,
     })))
     if (mode === 'blank' && !testing) passedChars(cells(), graded).forEach(store.markMastered)
+    if (lesson && unwritten(text, ink().written()) === 0) {
+      completed = everDone = true
+      lesson.complete()
+    }
     paintMarks()
     render()
   }
@@ -334,6 +350,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
   function renderSource() {
     const value = shownText(pages, page, text)
     source.textContent = mode === 'blank' && hidden && !results ? [...value].map(c => (hasGlyph(c) ? '□' : c)).join('') : value
+    source.classList.toggle('done', everDone)
   }
 
   function renderMessage() {
@@ -356,11 +373,12 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
         }
       } else {
         const passed = [...results.values()].filter(r => r.passed).length
-        const left = writeCells().filter(c => hasGlyph(c.char)).length - results.size
+        const left = lesson ? unwritten(text, ink().written()) : 0
+        if (completed) lines.push(h('strong', { className: 'pass' }, '✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.'))
         lines.push(
-          h('strong', {}, `${results.size}칸 중 ${passed}칸을 잘 썼어요.${left > 0 ? ` 남은 칸 ${left}개` : ''}`),
-          ...summary.map(s => h('p', {}, s)),
-          h('p', {}, '칸을 누르면 고칠 점이 보여요.'))
+          h('p', {}, `${results.size}칸 중 ${passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.`),
+          ...(left > 0 ? [h('p', {}, `아직 안 쓴 글자가 ${left}개 있어요. 다 쓰면 ✓ 완료 표시가 돼요.`)] : []),
+          ...summary.map(s => h('p', {}, s)))
       }
     }
     message.replaceChildren(...lines)
@@ -377,7 +395,18 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
         ...(testing
           ? [button('저장', save, 'main'), button('버리기', () => show(() => ink().clear(writeCells().map(c => c.key))))]
           : [
-              button('이어서 쓰기', () => show(() => {}), 'main'),
+              ...(completed
+                ? [
+                    button('다음 글', () => lesson!.next(), 'main'),
+                    button('다시 연습', () => show(() => {
+                      ink().clear(ink().written())
+                      page = 0
+                      build()
+                      reveal()
+                    })),
+                  ]
+                : []),
+              button('이어서 쓰기', () => show(() => {}), completed ? '' : 'main'),
               ...(failed.length ? [button('틀린 칸 다시 쓰기', () => show(() => ink().clear(failed.map(c => c.key))))] : []),
             ]))
     } else {
@@ -432,6 +461,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, o
       }
       pager.append(turn('◀', page - 1), h('span', {}, `${page + 1} / ${pages.length}쪽`), turn('▶', page + 1))
     }
+    if (lesson) pager.append(button('다른 글', lesson.next))
     renderSource()
     renderMessage()
   }

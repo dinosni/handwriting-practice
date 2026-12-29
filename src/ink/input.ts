@@ -1,7 +1,7 @@
 import type { Point, Stroke, XY } from '../types.ts'
 
 /** x, y는 칸 좌표 */
-export type PenEvent = { id: number; type: 'pen' | 'touch' | 'mouse'; x: number; y: number; pressure: number; tiltX: number; tiltY: number; t: number; erase?: boolean }
+export type PenEvent = { id: number; type: 'pen' | 'touch' | 'mouse'; x: number; y: number; pressure: number; tiltX: number; tiltY: number; t: number; erase?: boolean; held?: boolean }
 
 /** 펜의 옆 버튼(2)이나 지우개 끝(32). 기기와 브라우저가 알려줄 때만 동작한다. */
 export function isEraser(e: { pointerType: string; button: number; buttons: number }): boolean {
@@ -12,8 +12,12 @@ export type Session = ReturnType<typeof createSession>
 
 export function createSession() {
   let done: Stroke[] = []
-  let active: { id: number; type: PenEvent['type']; stroke: Stroke } | null = null
+  let active: { id: number; type: PenEvent['type']; stroke: Stroke; air?: boolean } | null = null
   let erase = false
+  // 펜을 띄운 채 옆 버튼을 누르고 있는 상태. seen: 띄운 채 누른 것이 확인됨, used: 그대로 대서 지웠음
+  // 갤럭시탭은 댄 뒤의 버튼은 알려주지 않아도 띄운 채 누른 것은 알려준다
+  let air: { seen: boolean; used: boolean } | null = null
+  let clicked = false
   // 펜을 한 번이라도 본 뒤의 손 터치는 손바닥으로 본다
   let penSeen = false
 
@@ -37,27 +41,69 @@ export function createSession() {
     stroke.push(next)
   }
 
+  const finish = () => {
+    done.push(active!.stroke)
+    active = null
+  }
+  /** 띄운 채 누른 버튼과 관련된 동작이면 처리하고 true */
+  const barrel = (e: PenEvent, moved: boolean): boolean => {
+    if (e.type !== 'pen' || (active && !active.air)) return false
+    if (e.pressure > 0) {
+      if (active || !air) return false
+      // 띄운 채 누른 것이 확인되지 않았다면 살짝 닿은 보통 획이다
+      const rubbing = air.seen
+      active = { id: e.id, type: e.type, stroke: [point(e)], air: rubbing }
+      erase = rubbing || e.erase === true
+      if (rubbing) air.used = true
+      else air = null
+      return true
+    }
+    if (e.held) {
+      if (active) finish()
+      air = { seen: moved || air !== null, used: air?.used ?? false }
+      return true
+    }
+    if (!air) return false
+    if (active) finish()
+    if (air.seen && !air.used) clicked = true
+    air = null
+    return true
+  }
+
   return {
     down(e: PenEvent) {
       if (e.type === 'pen') {
         penSeen = true
         if (active?.type === 'touch') active = null
       }
+      if (barrel(e, false)) return
       if (active || (e.type === 'touch' && penSeen)) return
       active = { id: e.id, type: e.type, stroke: [point(e)] }
       erase = e.erase === true
     },
     move(e: PenEvent) {
       if (e.type === 'pen') penSeen = true
+      if (barrel(e, true)) return
       if (active?.id === e.id) add(e)
     },
     up(e: PenEvent) {
+      if (barrel(e, false)) return
       if (active?.id !== e.id) return
       add(e)
-      done.push(active.stroke)
-      active = null
+      finish()
+    },
+    /** 펜이 화면에서 멀어짐 */
+    leave() {
+      if (!active) air = null
+    },
+    /** 띄운 채 버튼을 눌렀다 뗀 적이 있으면 한 번만 true */
+    takeClick() {
+      const was = clicked
+      clicked = false
+      return was
     },
     cancel(e: PenEvent) {
+      air = null
       if (active?.id === e.id) active = null
     },
     undo() {
@@ -66,6 +112,8 @@ export function createSession() {
     clear() {
       done = []
       active = null
+      air = null
+      clicked = false
     },
     strokes: (): Stroke[] => [...done],
     current: (): Stroke | null => active?.stroke ?? null,
@@ -83,7 +131,7 @@ export function attach(canvas: HTMLCanvasElement, session: Session, onChange: ()
   const convert = (e: PointerEvent): PenEvent => {
     const rect = canvas.getBoundingClientRect()
     const [x, y] = toCell(e.clientX, e.clientY, cellPx ? { left: rect.left, top: rect.top, width: cellPx() } : rect)
-    return { id: e.pointerId, type: e.pointerType as PenEvent['type'], x, y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, t: e.timeStamp, erase: isEraser(e) }
+    return { id: e.pointerId, type: e.pointerType as PenEvent['type'], x, y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, t: e.timeStamp, erase: isEraser(e), held: e.buttons !== 0 }
   }
   const handlers: Record<string, (e: PointerEvent) => void> = {
     pointerdown(e) {
@@ -99,6 +147,7 @@ export function attach(canvas: HTMLCanvasElement, session: Session, onChange: ()
     },
     pointerup: e => session.up(convert(e)),
     pointercancel: e => session.cancel(convert(e)),
+    pointerleave: () => session.leave(),
     contextmenu: e => e.preventDefault(),
   }
   const listeners = Object.entries(handlers).map(([type, handle]) => {
