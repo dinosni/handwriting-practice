@@ -1,17 +1,17 @@
 import { AUDIENCES, STRICTNESS, type Audience } from './audience.ts'
-import { enFontOf, fontOf, type EnFontId, type FontId } from './fonts.ts'
+import { enFontOf, fontOf, jaFontOf, type EnFontId, type FontId, type JaFontId } from './fonts.ts'
 import { isHex } from './ink/color.ts'
 import { INK_COLORS, PEN_WIDTHS, PENS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
 /** strict가 null이면 단계에 맞는 엄격도를 쓴다 */
-export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en'; fontEn: EnFontId }
+export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en' | 'ja'; fontEn: EnFontId; fontJa: JaFontId }
 
 export const strictness = ({ audience, strict }: Pick<Settings, 'audience' | 'strict'>): Level =>
   strict ?? AUDIENCES.find(a => a.id === audience)!.strict
 
-const DEFAULTS: Settings = { audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' }
+const DEFAULTS: Settings = { audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika', fontJa: 'klee' }
 
 /** 저장이 막혀 있어도 이번 화면에서는 동작하도록 메모리에도 보관한다 */
 export function createStore(storage: Storage | null) {
@@ -43,8 +43,9 @@ export function createStore(storage: Storage | null) {
     includeDone: saved.includeDone === true,
     font: fontOf(saved.font).id,
     width: PEN_WIDTHS.includes(saved.width as number) ? saved.width! : DEFAULTS.width,
-    lang: saved.lang === 'en' ? 'en' : DEFAULTS.lang,
+    lang: saved.lang === 'en' || saved.lang === 'ja' ? saved.lang : DEFAULTS.lang,
     fontEn: enFontOf(saved.fontEn).id,
+    fontJa: jaFontOf(saved.fontJa).id,
   }
   const readSet = (key: string) => {
     const list = read(key)

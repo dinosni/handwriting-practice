@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { EN_FONTS, enFontOf, fitGlyph, fitLines, FONTS, fontOf } from '../src/fonts.ts'
+import { EN_FONTS, enFontOf, fitGlyph, fitLines, FONTS, fontOf, JA_FONTS, jaFontOf } from '../src/fonts.ts'
 
 test('정자가 첫 번째이고 따라 쓰기 글꼴이 여섯 개', () => {
   expect(FONTS.map(f => f.id)).toEqual(['basic', 'myeongjo', 'pen', 'brush', 'gaegu', 'melody', 'poor'])
@@ -28,4 +28,10 @@ test('영어 글꼴은 올림획이 60, 내림획이 30 안에 들게 크기를 
   // 내림획이 긴 글꼴은 내림획이 크기를 정한다
   expect(fitLines({ xHeight: 40, ascent: 80, descent: 60 }).size).toBe(50)
   expect(fitLines({ xHeight: 0, ascent: 0, descent: 0 })).toEqual({ size: 75, top: 16, mid: 46, bottom: 98 })
+})
+
+test('일본어 글씨체는 모두 글꼴이 있고, 모르는 값은 교과서체', () => {
+  expect(JA_FONTS.every(f => f.family)).toBe(true)
+  expect(jaFontOf('syuku').family).toBe('Yuji Syuku')
+  expect(jaFontOf('brush').id).toBe('klee')
 })

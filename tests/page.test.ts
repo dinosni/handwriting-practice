@@ -174,3 +174,9 @@ test('넓은 종이에서도 글은 다섯 번까지만 반복하고, 남는 칸
     expect(page).toHaveLength(13 * 20)
   }
 })
+
+test('일본어 글도 가나와 한자를 모두 판정받아야 끝난다', () => {
+  expect(unjudged('花が咲く。', [])).toBe(4)
+  expect(unjudged('花が咲く。', [0, 1, 2, 3])).toBe(0)
+  expect(unjudged('ノート', [0, 2])).toBe(1)
+})

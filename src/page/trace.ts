@@ -1,6 +1,7 @@
 import { hasGlyph } from '../data/glyphs.ts'
 import { pathLength, resample } from '../grade/geometry.ts'
 import { MIN_STROKE, TRACE } from '../grade/thresholds.ts'
+import { isJapanese } from './chars.ts'
 import type { Level, Stroke, XY } from '../types.ts'
 import type { Ink } from './ink.ts'
 import type { Cell } from './layout.ts'
@@ -82,11 +83,11 @@ export function traceMatch(
   return { cover, off, passed: !short && !stray, feedback }
 }
 
-/** 한글 글자가 있고 무언가 쓴 칸만 견준다 */
+/** 한글·가나·한자가 있고 무언가 쓴 칸만 견준다 */
 export function tracePage(cells: Pick<Cell, 'kind' | 'char' | 'key'>[], ink: Ink, level: Level, maskOf: (char: string) => Uint8Array): Map<number, TraceResult> {
   const results = new Map<number, TraceResult>()
   for (const cell of cells) {
-    if (cell.kind !== 'write' || !hasGlyph(cell.char) || !ink.of(cell.key).length) continue
+    if (cell.kind !== 'write' || !(hasGlyph(cell.char) || isJapanese(cell.char)) || !ink.of(cell.key).length) continue
     const result = traceMatch(maskOf(cell.char), ink.of(cell.key), level)
     if (result) results.set(cell.key, result)
   }

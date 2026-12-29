@@ -9,16 +9,16 @@ export type Painter = {
 }
 
 /** 글에 나온 글자의 글꼴 파일을 받은 뒤 그릴 수 있게 된다. 받지 못하면 실패한다. */
-export async function fontPainter(family: string, text: string): Promise<Painter> {
+export async function fontPainter(family: string, text: string, sample = '한'): Promise<Painter> {
   const css = (px: number) => `${px}px '${family}'`
   // 한글 글꼴은 여러 파일로 나뉘어 있어, 필요한 글자를 알려주면 그 파일만 받는다
-  await document.fonts.load(css(100), `${text}한`)
+  await document.fonts.load(css(100), `${text}${sample}`)
 
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = MASK
   const offscreen = canvas.getContext('2d', { willReadFrequently: true })!
   offscreen.font = css(100)
-  const box = offscreen.measureText('한')
+  const box = offscreen.measureText(sample)
   const fit = fitGlyph({
     ascent: box.actualBoundingBoxAscent,
     descent: box.actualBoundingBoxDescent,

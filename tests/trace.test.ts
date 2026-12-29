@@ -77,3 +77,10 @@ test('넓은 낱말 모양도 견주고, 그때는 i의 점 같은 짧은 획도
   // 점만 찍은 것은 여전히 채점하지 않는다
   expect(traceMatch(mask, [dot], 'general', size)).toBeNull()
 })
+
+test('가나와 한자 칸도 견주고, 문장 부호는 견주지 않는다', () => {
+  const ink = createInk()
+  const cells = [...'あア花ー。「'].map((char, key) => ({ kind: 'write' as const, char, key }))
+  for (const cell of cells) ink.add(cell.key, line(50, 10, 50, 90))
+  expect([...tracePage(cells, ink, 'general', () => bar).keys()]).toEqual([0, 1, 2, 3])
+})

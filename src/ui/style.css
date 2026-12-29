@@ -99,6 +99,9 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 .colors .rgb i { width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 0 0 1px #c9c2b6; }
 .colors .rgb label { display: flex; align-items: center; gap: 4px; }
 .colors .rgb input { width: 4.5em; min-height: 40px; font: inherit; text-align: right; }
+/* 일본어는 일본 글자 모양의 글꼴로. 섞여 있는 한글은 안내 글꼴로 넘어간다 */
+:lang(ja) { font-family: 'Klee One', 'Gowun Dodum', sans-serif; }
+.kana { align-items: center; }
 .learn { align-items: stretch; width: 440px; text-align: left; line-height: 1.6; word-break: keep-all; }
 .learn h2 { margin: 0; font-size: 1.2rem; }
 .learn h3 { margin: 12px 0 2px; font-size: 0.9rem; color: #1b2a6b; }

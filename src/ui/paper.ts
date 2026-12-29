@@ -1,5 +1,6 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
-import { BASE, fitLines, type EnFontStyle, type FontStyle } from '../fonts.ts'
+import { BASE, fitLines, type EnFontStyle, type FontStyle, type JaFontStyle } from '../fonts.ts'
+import { isJapanese } from '../page/chars.ts'
 import { gradePage } from '../page/grade-page.ts'
 import type { Ink } from '../page/ink.ts'
 import { layoutPages, shownText, unjudged, type Cell, type Mode } from '../page/layout.ts'
@@ -46,7 +47,8 @@ export type Paper = {
 
 const MODEL = '#f6f1e7'
 
-export function koreanPaper(text: string, font: FontStyle): Paper {
+/** 원고지. sample은 글자 크기를 맞추는 기준 글자 */
+export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample = '한'): Paper {
   let painter: Painter | null = null
   const family = font.family
 
@@ -76,7 +78,7 @@ export function koreanPaper(text: string, font: FontStyle): Paper {
     noJudge: '이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.',
     strokeOrder: true,
     traceAlpha: family ? 0.22 : 0.18,
-    load: family ? async () => void (painter = await fontPainter(family, text)) : null,
+    load: family ? async () => void (painter = await fontPainter(family, text, sample)) : null,
     ready: () => !family || !!painter,
     size: (width, height) => ({ width: Math.max(1, Math.floor(width / 100)) * 100, height: Math.max(2, Math.floor(height / 100)) * 100 }),
     pages: ({ width, height }, mode, written) => layoutPages(text, width / 100, height / 100, mode, written)
@@ -92,9 +94,12 @@ export function koreanPaper(text: string, font: FontStyle): Paper {
     judge: (boxes, ink, level) => (family ? tracePage(boxes, ink, level, painter!.mask) : gradePage(boxes, ink, level)),
     unjudged: judged => unjudged(text, judged),
     shown: (pages, page) => shownText(pages as unknown as Cell[][], page, text),
-    hide: value => [...value].map(c => (hasGlyph(c) ? '□' : c)).join(''),
+    hide: value => [...value].map(c => (hasGlyph(c) || isJapanese(c) ? '□' : c)).join(''),
   }
 }
+
+/** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다 */
+export const japanesePaper = (text: string, font: JaFontStyle): Paper => ({ ...koreanPaper(text, font, '永'), strokeOrder: false })
 
 export function englishPaper(text: string, font: EnFontStyle): Paper {
   const words = text.split(' ')

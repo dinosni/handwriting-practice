@@ -23,10 +23,14 @@
     "@fontsource/gowun-dodum": "^6.0.1",
     "@fontsource/great-vibes": "^6.0.2",
     "@fontsource/hi-melody": "^6.0.1",
+    "@fontsource/klee-one": "^6.0.1",
     "@fontsource/nanum-brush-script": "^6.0.1",
     "@fontsource/nanum-myeongjo": "^6.0.1",
     "@fontsource/nanum-pen-script": "^6.0.1",
     "@fontsource/playwrite-us-trad": "^6.0.0",
-    "@fontsource/poor-story": "^6.0.1"
+    "@fontsource/poor-story": "^6.0.1",
+    "@fontsource/yomogi": "^6.0.1",
+    "@fontsource/yuji-syuku": "^6.0.1",
+    "@fontsource/zen-kurenaido": "^6.0.1"
   }
 }

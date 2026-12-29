@@ -51,3 +51,16 @@ export function fitLines({ xHeight, ascent, descent }: { xHeight: number; ascent
   const at = (px: number) => Math.round((px * size) / 100)
   return { size, top: BASE - at(ascent), mid: BASE - at(xHeight), bottom: BASE + at(descent) }
 }
+
+/** 일본어 글씨체. 획 데이터가 없어 모두 흐린 글자 따라 쓰기다. */
+export const JA_FONTS = [
+  { id: 'klee', name: '교과서체', family: 'Klee One' },
+  { id: 'kurenaido', name: '펜글씨', family: 'Zen Kurenaido' },
+  { id: 'yomogi', name: '손글씨', family: 'Yomogi' },
+  { id: 'syuku', name: '붓글씨', family: 'Yuji Syuku' },
+] as const
+
+export type JaFontStyle = (typeof JA_FONTS)[number]
+export type JaFontId = JaFontStyle['id']
+
+export const jaFontOf = (id: unknown): JaFontStyle => JA_FONTS.find(f => f.id === id) ?? JA_FONTS[0]

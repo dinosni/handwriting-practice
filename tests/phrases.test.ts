@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { getGlyph } from '../src/data/glyphs.ts'
-import { ENGLISH, PHRASES, type Phrase } from '../src/data/phrases.ts'
+import { ENGLISH, JAPANESE, PHRASES, type Phrase } from '../src/data/phrases.ts'
 import { phrase, syllables } from '../src/practice/input-text.ts'
 
 /** 문구모음.md의 한글 표. 테마는 바로 위의 ### 제목, 칸은 번호·단계·문구·출처·쓰기 포인트 */
@@ -36,7 +36,7 @@ test('영어는 단계마다 낱말 30, 문장 30, 짧은 글 10', () => {
 })
 
 test('모든 글에 뜻, 낱말 풀이, 문법이 있다', () => {
-  for (const p of [...PHRASES, ...ENGLISH]) {
+  for (const p of [...PHRASES, ...ENGLISH, ...JAPANESE]) {
     expect(p.meaning, p.id).toBeTruthy()
     expect(p.grammar, p.id).toBeTruthy()
     expect(p.words.length, p.id).toBeGreaterThan(0)
@@ -116,4 +116,46 @@ const KO_TERMS = /자음|모음|받침|흉내 내는 말|꾸며 주는 말|이�
 test('영어 문법 설명은 고교 문법 용어로, 국어는 교과 용어로 쓴다', () => {
   expect(ENGLISH.filter(p => !EN_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
   expect(PHRASES.filter(p => !KO_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
+})
+
+test('일본어는 단계마다 낱말 30, 문장 30, 짧은 글 10', () => {
+  expect(counts(JAPANESE)).toEqual(Array(4).fill([30, 30, 10]))
+  expect(new Set(JAPANESE.map(p => p.id)).size).toBe(JAPANESE.length)
+  expect(new Set(JAPANESE.map(p => p.text)).size).toBe(JAPANESE.length)
+})
+test('일본어 글은 일본 글자와 문장 부호로만 쓴다', () => {
+  // 원고지 한 칸에 한 글자가 들어가도록 반각 글자와 빈칸은 쓰지 않는다
+  expect(JAPANESE.filter(p => !/^[\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Han}ー々。、「」！？・ ]+$/u.test(p.text)).map(p => p.id)).toEqual([])
+  for (const p of JAPANESE) expect(phrase(p.text), p.id).toBe(p.text)
+})
+test('일본어 글에는 한글 발음이 있고, 한자가 있으면 가나 읽기도 있다', () => {
+  expect(JAPANESE.filter(p => !/\[[가-힣 ,.!?~-]+\]$/.test(p.reading ?? '')).map(p => p.id)).toEqual([])
+  const kana = /^[\p{sc=Hiragana}\p{sc=Katakana}ー。、「」！？・ ]+ \[/u
+  expect(JAPANESE.filter(p => /\p{sc=Han}/u.test(p.text) && !kana.test(p.reading!)).map(p => p.id)).toEqual([])
+})
+test('아동 글은 가나만 쓴다', () => {
+  expect(JAPANESE.filter(p => p.audience === 'child' && /\p{sc=Han}/u.test(p.text)).map(p => p.id)).toEqual([])
+})
+/** 일본어 문법 교육에서 쓰는 용어 */
+const JA_TERMS = /히라가나|가타카나|탁음|반탁음|요음|촉음|장음|발음|명사|대명사|조사|동사|い형용사|な형용사|형용동사|부사|접속|감동사|조동사|ます형|て형|た형|ない형|사전형|가정형|의지형|가능형|수동|사역|존경|겸양|정중|보통체|한자어|외래어|접미|접두|문어|종지형|연용형|연체형/
+test('일본어 문법 설명은 문법 용어로 쓴다', () => {
+  expect(JAPANESE.filter(p => !JA_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
+})
+
+test('일본어 처음 문구는 문구모음과 같다', () => {
+  const original = readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/).flatMap(line => {
+    if (!/^\| J\d{3} /.test(line)) return []
+    const cells = line.split('|').slice(1, -1).map(c => c.trim())
+    // 일상 표는 셋째 칸이 테마
+    return [{ id: cells[0], text: /^[가-힣]+$/.test(cells[2]) ? cells[3] : cells[2] }]
+  })
+  expect(original).toHaveLength(23)
+  const ids = new Set(original.map(p => p.id))
+  expect(JAPANESE.filter(p => ids.has(p.id)).map(({ id, text }) => ({ id, text }))).toEqual(original)
+})
+test('일본어 낱말은 짧고 짧은 글은 길다', () => {
+  for (const p of JAPANESE) {
+    if (p.level === 'word') expect([...p.text].length, p.text).toBeLessThanOrEqual(10)
+    if (p.level === 'passage') expect([...p.text].length, p.text).toBeGreaterThanOrEqual(20)
+  }
 })

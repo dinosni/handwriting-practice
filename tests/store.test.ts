@@ -7,15 +7,15 @@ const memory = () => {
 }
 
 test('기본 설정', () => {
-  expect(createStore(null).settings()).toEqual({ audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
+  expect(createStore(null).settings()).toEqual({ audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika', fontJa: 'klee' })
 })
 test('설정과 익힌 글자는 다시 열어도 남는다', () => {
   const storage = memory()
   const first = createStore(storage)
-  first.saveSettings({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
+  first.saveSettings({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite', fontJa: 'syuku' })
   first.markMastered('가'); first.markMastered('가')
   const second = createStore(storage)
-  expect(second.settings()).toEqual({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
+  expect(second.settings()).toEqual({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite', fontJa: 'syuku' })
   expect(second.mastered()).toEqual(['가'])
 })
 test('깨진 저장값이나 저장 실패에도 동작', () => {
@@ -33,7 +33,7 @@ test('모양이 다른 저장값은 버린다', () => {
 })
 test('1단계에 저장한 설정은 그대로 읽히고, 모르는 색과 칸 크기는 기본값', () => {
   const read = (json: string) => createStore({ getItem: (k: string) => k === 'settings' ? json : null, setItem: () => {} } as unknown as Storage).settings()
-  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ audience: 'child', strict: null, leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
+  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ audience: 'child', strict: null, leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika', fontJa: 'klee' })
   expect(read('{"color":"url(x)","cell":9999}')).toMatchObject({ color: '#222222', cell: null, includeDone: false })
 })
 
@@ -96,4 +96,11 @@ test('스펙트럼에서 고른 색은 다시 열어도 남는다', () => {
   const store = createStore(storage)
   store.saveSettings({ ...store.settings(), color: '#12ab34' })
   expect(createStore(storage).settings().color).toBe('#12ab34')
+})
+
+test('일본어를 고른 것도 남는다', () => {
+  const storage = memory()
+  const store = createStore(storage)
+  store.saveSettings({ ...store.settings(), lang: 'ja' })
+  expect(createStore(storage).settings().lang).toBe('ja')
 })

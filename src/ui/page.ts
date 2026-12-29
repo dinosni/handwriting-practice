@@ -1,6 +1,6 @@
 import { getGlyph } from '../data/glyphs.ts'
 import { colorPopup } from './color-popup.ts'
-import { enFontOf, FONTS, fontOf } from '../fonts.ts'
+import { enFontOf, FONTS, fontOf, jaFontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { drawStroke, INK_COLORS, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
 import { createVerdicts, passedChars } from '../page/grade-page.ts'
@@ -14,7 +14,7 @@ import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
 import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
 import { drawTemplate } from './guide.ts'
-import { englishPaper, koreanPaper, type Mark, type Size } from './paper.ts'
+import { englishPaper, japanesePaper, koreanPaper, type Mark, type Size } from './paper.ts'
 import { learnPopup, type Lesson } from './learn-popup.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
@@ -24,9 +24,11 @@ const ERASER = 10
 
 export type PageOptions = {
   text: string
-  lang: 'ko' | 'en'
-  /** 글 아래에 덧붙일 말(영어 문구의 뜻) */
+  lang: 'ko' | 'en' | 'ja'
+  /** 글 아래에 덧붙일 말(영어·일본어 문구의 뜻) */
   note?: string
+  /** 일본어 읽기. 글을 가렸을 때는 답이 되므로 보이지 않는다 */
+  reading?: string
   /** 배우기 카드에 보여줄 것. 고른 문구에만 있다 */
   learn?: Lesson
   session: Session
@@ -39,13 +41,14 @@ export type PageOptions = {
 }
 
 /** 화면을 만들어 root에 붙이고, 떠날 때 부를 정리 함수를 돌려준다 */
-export function pageScreen(root: HTMLElement, { text, lang, note, learn, session, store, testing, lesson, onExit }: PageOptions): () => void {
+export function pageScreen(root: HTMLElement, { text, lang, note, reading, learn, session, store, testing, lesson, onExit }: PageOptions): () => void {
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
   const verdicts: Record<Mode, ReturnType<typeof createVerdicts>> = { trace: createVerdicts(inks.trace), copy: createVerdicts(inks.copy), blank: createVerdicts(inks.blank) }
   // 시험 모드는 획 채점을 재므로 정자만 쓴다
   const paper = lang === 'en' ? englishPaper(text, enFontOf(store.settings().fontEn))
+    : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa))
     : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
   let closed = false
   // 획마다 쓸 때의 펜, 색, 굵기를 기억한다
@@ -384,7 +387,10 @@ export function pageScreen(root: HTMLElement, { text, lang, note, learn, session
   function renderSource() {
     const value = paper.shown(pages, page)
     const covered = mode === 'blank' && hidden && !results
-    source.replaceChildren(covered ? paper.hide(value) : value, ...(note ? [h('small', {}, note)] : []))
+    source.replaceChildren(
+      h('span', { lang }, covered ? paper.hide(value) : value),
+      ...(reading && !covered ? [h('small', {}, reading)] : []),
+      ...(note ? [h('small', {}, note)] : []))
     source.classList.toggle('done', everDone)
   }
 

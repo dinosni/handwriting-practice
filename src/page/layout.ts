@@ -1,5 +1,7 @@
 export type Mode = 'trace' | 'copy' | 'blank'
 
+import { isJapanese } from './chars.ts'
+
 /** key는 글에서 몇 번째 자리인지. 칸 수가 바뀌어도 같아서 쓴 글씨가 따라온다. */
 export type Cell = { row: number; col: number; char: string; kind: 'write' | 'model'; key: number }
 
@@ -81,10 +83,10 @@ export function shownText(pages: Cell[][], page: number, text: string): string {
   return pages.length > 1 ? pageText(pages[page]) : text
 }
 
-/** 글에서 아직 판정받지 않은 한글 자리의 수. 반복해 채운 칸에서 받은 것도 센다. */
+/** 글에서 아직 판정받지 않은 글자 자리의 수. 반복해 채운 칸에서 받은 것도 센다. */
 export function unjudged(text: string, judged: number[]): number {
   const chars = [...text]
   // 반복해 채울 때는 글 사이에 빈칸 하나가 들어간다
   const done = new Set(judged.filter(key => key < BLANK).map(key => key % (chars.length + 1)))
-  return chars.filter((char, i) => /[가-힣]/.test(char) && !done.has(i)).length
+  return chars.filter((char, i) => (/[가-힣]/.test(char) || isJapanese(char)) && !done.has(i)).length
 }
