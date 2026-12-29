@@ -10,6 +10,7 @@ import { createInk, placeInBoxes, touches, type Ink } from '../page/ink.ts'
 import type { Mode } from '../page/layout.ts'
 import type { Box } from '../page/lines.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
+import { createSpeaker } from '../speech.ts'
 import { pageSummary } from '../page/summary.ts'
 import { strictness, type createStore } from '../store.ts'
 import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
@@ -55,6 +56,9 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa), ruby)
     : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
   let closed = false
+  // 글 듣기. 음성 읽기가 없는 브라우저와 시험 모드에는 단추가 없다
+  const speaker = testing ? null : createSpeaker<SpeechSynthesisUtterance>(window.speechSynthesis, window.SpeechSynthesisUtterance)
+  let speaking = false
   // 획마다 쓸 때의 펜, 색, 굵기를 기억한다
   const looks = new WeakMap<Stroke, { pen: PenKind; color: string; width: number }>()
   const excluded = new Set<number>()
@@ -309,6 +313,26 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     relayout()
   }
 
+  const listen = speaker && button(t('듣기'), () => {
+    if (speaking) {
+      speaker.stop()
+      return setSpeaking(false)
+    }
+    notice = ''
+    renderMessage()
+    setSpeaking(true)
+    speaker.speak(text, lang, result => {
+      setSpeaking(false)
+      if (result === 'end') return
+      notice = result === 'no-voice' ? t('이 기기에는 이 언어를 읽어 주는 음성이 없어요.') : t('소리를 내지 못했어요. 기기의 음성 설정을 확인해 주세요.')
+      renderMessage()
+    })
+  })
+  function setSpeaking(on: boolean) {
+    speaking = on
+    listen!.textContent = on ? t('멈추기') : t('듣기')
+  }
+
   function openPopup() {
     popup = strokesPopup(text, closePopup)
     root.append(popup.node)
@@ -535,6 +559,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       }
       pager.append(turn('◀', page - 1), h('span', {}, t('{n} / {total}쪽', { n: page + 1, total: pages.length })), turn('▶', page + 1))
     }
+    if (listen) pager.append(listen)
     if (learn) pager.append(button(t('배우기'), openLearn))
     if (lesson) pager.append(button(everDone ? t('완료 해제') : t('완료 표시'), toggleDone), button(t('다른 글'), lesson.next))
     renderSource()
@@ -586,6 +611,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     window.removeEventListener('resize', relayout)
     clearTimeout(peek)
     popup?.stop()
+    speaker?.stop()
     session.clear()
   }
 }
