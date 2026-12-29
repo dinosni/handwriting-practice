@@ -67,3 +67,7 @@ npm run build
 ```
 
 문구를 고치거나 더할 때는 `문구모음.md`의 한글 표만 고치고 `npm run phrases`를 실행합니다.
+
+## 배포
+
+`main` 브랜치에 push하면 `.github/workflows/deploy.yml`이 테스트와 빌드를 거쳐 GitHub Pages에 올립니다. 저장소 Settings → Pages → Source를 `GitHub Actions`로 한 번 바꿔야 합니다. 주소는 `https://<계정>.github.io/<저장소>/`입니다.
