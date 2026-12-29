@@ -7,9 +7,9 @@ import { loadFontCss } from '../font-css.ts'
 import { k, setUiLang, t, type UiLang } from '../i18n.ts'
 import { EN_FONTS, EN_GROUPS, enFontOf, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf, KO_GROUPS } from '../fonts.ts'
 import { ALPHABET } from '../practice/alphabet.ts'
-import { phrase, syllables } from '../practice/input-text.ts'
+import { LIMIT, phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
-import { createStore, strictness } from '../store.ts'
+import { createStore, strictness, KEPT } from '../store.ts'
 import { testPanel } from '../testmode/panel.ts'
 import { createRecorder, type Label } from '../testmode/records.ts'
 import { AUDIENCES, STRICTNESS } from '../audience.ts'
@@ -48,7 +48,7 @@ export function startApp(root: HTMLElement) {
   const recorder = createRecorder(testing ? safeStorage() : null)
   let tester = ''
   let label: Label = 'good'
-  // 직접 입력한 말은 저장하지 않고 이 화면에만 남긴다
+  // 입력 칸에 쓰던 말은 이 화면에만 남긴다. '넣어 두기'를 누른 글만 저장한다
   const typed = { ko: '', en: '', ja: '' }
   // 시험 모드는 한글 획 채점만 잰다
   const lang = () => (testing ? 'ko' : store.settings().lang)
@@ -88,23 +88,24 @@ export function startApp(root: HTMLElement) {
     const ui = testing ? 'ko' : store.settings().ui
     setUiLang(ui)
     document.documentElement.lang = ui
-    document.title = t('손글씨 연습')
+    document.title = t('필사, 손글씨 연습')
     const mastered = new Set(store.mastered())
     const star = (text: string) => syllables(text).every(c => mastered.has(c)) ? ' ★' : ''
     const done = new Set(store.done())
     const message = notice
     notice = ''
     root.replaceChildren(
-      h('header', {}, h('h1', {}, t('손글씨 연습')), settingsBar()),
+      h('header', {}, h('h1', {}, t('필사, 손글씨 연습')), settingsBar()),
       ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
       ...(testing ? [] : [fontPicker()]),
+      h('h2', {}, t('직접 입력')),
+      textForm(),
+      ...keptTexts(),
       h('p', {}, t('길이를 고르면 글이 하나씩 무작위로 나와요. 한 번 다 쓰면 ✓ 완료 표시가 돼요.')),
       ...(message ? [h('p', { className: 'notice' }, message)] : []),
       h('div', { className: 'lengths' }, ...LENGTHS.map(([length, title]) => lengthCard(length, t(title), done))),
       repeatToggle(),
       browse(done, star),
-      h('h2', {}, t('직접 입력')),
-      textForm(),
       ...(lang() === 'ko' ? [
         h('h2', {}, t('자모와 글자')),
         h('div', { className: 'chars' },
@@ -227,28 +228,60 @@ export function startApp(root: HTMLElement) {
     list()
   }
 
+  /** 넣어 둔 글: 눌러서 연습하고, 지울 수 있다 */
+  function keptTexts(): HTMLElement[] {
+    const language = lang()
+    const texts = store.texts(language)
+    if (!texts.length) return []
+    return [
+      h('h3', {}, t('넣어 둔 글 ({n}/{total})', { n: texts.length, total: KEPT })),
+      h('ul', { className: 'kept' }, ...texts.map(text =>
+        h('li', {},
+          h('button', { type: 'button', className: 'open', lang: language, onclick: () => open(text) }, h('span', {}, text)),
+          button(t('지우기'), () => {
+            if (!window.confirm(t('넣어 둔 글을 지울까요?'))) return
+            store.removeText(language, text)
+            list()
+          })))),
+    ]
+  }
+
   function textForm(): HTMLElement {
     // autocomplete 타입이 너무 커서 h()의 속성으로 넘기지 않는다
     const input = document.createElement('textarea')
-    input.rows = 2
-    input.maxLength = 200
+    input.rows = 4
+    input.maxLength = LIMIT
     const language = lang()
     input.value = typed[language]
-    input.placeholder = { ko: t('쓰고 싶은 글 (200자까지)'), en: t('쓰고 싶은 영어 (200자까지)'), ja: t('쓰고 싶은 일본어 (200자까지)') }[language]
+    input.placeholder = { ko: t('쓰고 싶은 글 (1000자까지)'), en: t('쓰고 싶은 영어 (1000자까지)'), ja: t('쓰고 싶은 일본어 (1000자까지)') }[language]
     input.lang = language
     input.setAttribute('aria-label', t('연습할 글'))
     input.oninput = () => (typed[language] = input.value)
     const error = h('p', { className: 'error' })
     error.setAttribute('role', 'alert')
+    // 그 언어의 글자가 있어야 연습할 수 있다. 없으면 알려준다
+    const written = () => {
+      const writable = { ko: () => syllables(input.value).length > 0, en: () => /[A-Za-z]/.test(input.value), ja: () => [...input.value].some(isJapanese) }[language]()
+      error.textContent = writable ? '' : { ko: t('한글 글자를 적어 주세요.'), en: t('영어 글자를 적어 주세요.'), ja: t('가나나 한자를 적어 주세요.') }[language]
+      return writable ? phrase(input.value) : null
+    }
+    const keep = () => {
+      const text = written()
+      if (text === null) return
+      const result = store.saveText(language, text)
+      if (result === 'saved') {
+        typed[language] = ''
+        list()
+      } else error.textContent = result === 'same' ? t('이미 넣어 둔 글이에요.') : t('{total}개까지 넣어 둘 수 있어요. 하나를 지우고 다시 넣어 주세요.', { total: KEPT })
+    }
     return h('form', {
       className: 'text',
       onsubmit: (e: SubmitEvent) => {
         e.preventDefault()
-        const writable = { ko: () => syllables(input.value).length > 0, en: () => /[A-Za-z]/.test(input.value), ja: () => [...input.value].some(isJapanese) }[language]()
-        if (writable) open(phrase(input.value))
-        else error.textContent = { ko: t('한글 글자를 적어 주세요.'), en: t('영어 글자를 적어 주세요.'), ja: t('가나나 한자를 적어 주세요.') }[language]
+        const text = written()
+        if (text !== null) open(text)
       },
-    }, input, h('button', { type: 'submit' }, t('연습하기')), error)
+    }, input, h('button', { type: 'submit' }, t('연습하기')), button(t('넣어 두기'), keep), error)
   }
 
   function open(text: string, source?: Phrase) {

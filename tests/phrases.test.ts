@@ -73,9 +73,9 @@ test('문장 부호·숫자·영어는 남기고 빈칸만 정리한다', () => 
 test('풀어 쓴 한글(NFD)도 읽는다', () => {
   expect(syllables('가나'.normalize('NFD'))).toEqual(['가', '나'])
 })
-test('200자까지', () => {
-  expect([...phrase('가'.repeat(300))]).toHaveLength(200)
-  expect(phrase('가 '.repeat(300)).endsWith('가')).toBe(true)
+test('1000자까지', () => {
+  expect([...phrase('가'.repeat(1200))]).toHaveLength(1000)
+  expect(phrase('가 '.repeat(900)).endsWith('가')).toBe(true)
 })
 test('연습할 한글이 없으면 음절이 없다', () => {
   expect(syllables('ㅋㅋ abc')).toEqual([])

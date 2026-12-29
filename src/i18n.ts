@@ -19,7 +19,12 @@ export function t(key: string, values: Record<string, string | number> = {}): st
 /** [영어, 일본어] */
 export const TEXT: Record<string, [string, string]> = {
   // 목록 화면
-  '손글씨 연습': ['Handwriting Practice', '手書き練習'],
+  '필사, 손글씨 연습': ['Copywork & Handwriting Practice', '筆写・手書き練習'],
+  '넣어 두기': ['Save', '保存する'],
+  '넣어 둔 글 ({n}/{total})': ['Saved texts ({n}/{total})', '保存した文（{n}/{total}）'],
+  '넣어 둔 글을 지울까요?': ['Delete this saved text?', '保存した文を消しますか？'],
+  '이미 넣어 둔 글이에요.': ['That text is already saved.', 'その文はもう保存してあります。'],
+  '{total}개까지 넣어 둘 수 있어요. 하나를 지우고 다시 넣어 주세요.': ['You can save up to {total} texts. Delete one and save again.', '保存できるのは{total}件までです。一つ消してから保存してください。'],
   '메뉴 언어': ['Menu language', 'メニューの言語'],
   '연습할 글': ['Practice', '練習する言語'],
   '채점': ['Grading', '採点'],
@@ -45,9 +50,9 @@ export const TEXT: Record<string, [string, string]> = {
   '{title} {n}개': ['{title} ({n})', '{title} {n}件'],
   '✓ 완료 · {theme}': ['✓ Done · {theme}', '✓ 完了 · {theme}'],
   '직접 입력': ['Type your own', '自分で入力'],
-  '쓰고 싶은 글 (200자까지)': ['Korean text to write (up to 200 characters)', '書きたい韓国語（200字まで）'],
-  '쓰고 싶은 영어 (200자까지)': ['English text to write (up to 200 characters)', '書きたい英語（200字まで）'],
-  '쓰고 싶은 일본어 (200자까지)': ['Japanese text to write (up to 200 characters)', '書きたい日本語（200字まで）'],
+  '쓰고 싶은 글 (1000자까지)': ['Korean text to write (up to 1000 characters)', '書きたい韓国語（1000字まで）'],
+  '쓰고 싶은 영어 (1000자까지)': ['English text to write (up to 1000 characters)', '書きたい英語（1000字まで）'],
+  '쓰고 싶은 일본어 (1000자까지)': ['Japanese text to write (up to 1000 characters)', '書きたい日本語（1000字まで）'],
   '한글 글자를 적어 주세요.': ['Please type some Korean.', 'ハングルを入力してください。'],
   '영어 글자를 적어 주세요.': ['Please type some English letters.', '英字を入力してください。'],
   '가나나 한자를 적어 주세요.': ['Please type kana or kanji.', 'かなか漢字を入力してください。'],

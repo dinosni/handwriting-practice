@@ -60,3 +60,14 @@ test('화면 코드는 밖으로 아무것도 보내지 않는다(방침에 적�
   for (const file of files) expect(read(`src/${file.replaceAll('\\', '/')}`), file).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/)
   expect(existsSync(new URL('public/pages.css', root))).toBe(true)
 })
+
+test('사이트 이름은 필사, 손글씨 연습이다', () => {
+  expect(read('index.html')).toContain('<title>필사, 손글씨 연습</title>')
+  expect(read('index.html')).toContain('<h1>필사, 손글씨 연습</h1>')
+  expect(read('src/ui/app.ts')).toContain("h('h1', {}, t('필사, 손글씨 연습'))")
+  for (const { file } of INFO_PAGES) expect(read(`public/${file}`), file).toMatch(/<title>[^<]+\| 필사, 손글씨 연습<\/title>/)
+})
+
+test('개인정보처리방침은 넣어 둔 글이 브라우저에 저장된다고 밝힌다', () => {
+  expect(read('public/privacy.html')).toContain('넣어 두기')
+})

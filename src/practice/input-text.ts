@@ -1,6 +1,6 @@
-const LIMIT = 200
+export const LIMIT = 1000
 
-/** 연습할 글: 빈칸을 하나로 정리하고 앞에서부터 200자까지 */
+/** 연습할 글: 빈칸을 하나로 정리하고 앞에서부터 1000자까지 */
 export function phrase(text: string): string {
   return [...text.normalize('NFC').replace(/\s+/g, ' ').trim()].slice(0, LIMIT).join('').trim()
 }

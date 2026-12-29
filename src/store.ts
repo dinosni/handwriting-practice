@@ -10,6 +10,9 @@ import type { Level } from './types.ts'
 /** strict가 null이면 단계에 맞는 엄격도를 쓴다 */
 export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; colors: string[]; slot: number; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en' | 'ja'; fontEn: EnFontId; fontJa: JaFontId; ui: UiLang }
 
+/** 직접 입력해 넣어 둘 수 있는 글의 수(언어마다) */
+export const KEPT = 10
+
 export const strictness = ({ audience, strict }: Pick<Settings, 'audience' | 'strict'>): Level =>
   strict ?? AUDIENCES.find(a => a.id === audience)!.strict
 
@@ -68,12 +71,28 @@ export function createStore(storage: Storage | null) {
   const mastered = readSet('mastered')
   // 완료 표시를 한 글의 번호
   const done = readSet('done')
+  // 직접 입력해 넣어 둔 글
+  const kept = (read('texts') ?? {}) as Partial<Record<Settings['lang'], unknown>>
+  const list = (value: unknown) => (Array.isArray(value) ? value.filter(v => typeof v === 'string' && v !== '').slice(0, KEPT) as string[] : [])
+  const texts: Record<Settings['lang'], string[]> = { ko: list(kept.ko), en: list(kept.en), ja: list(kept.ja) }
 
   return {
     settings: (): Settings => ({ ...settings }),
     saveSettings(next: Settings) {
       settings = { ...next }
       write('settings', settings)
+    },
+    texts: (lang: Settings['lang']): string[] => [...texts[lang]],
+    saveText(lang: Settings['lang'], text: string): 'saved' | 'same' | 'full' {
+      if (texts[lang].includes(text)) return 'same'
+      if (texts[lang].length >= KEPT) return 'full'
+      texts[lang].push(text)
+      write('texts', texts)
+      return 'saved'
+    },
+    removeText(lang: Settings['lang'], text: string) {
+      texts[lang] = texts[lang].filter(t => t !== text)
+      write('texts', texts)
     },
     done: (): string[] => [...done],
     markDone(id: string) {
