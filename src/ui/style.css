@@ -27,6 +27,9 @@ button.main { background: #1a2a6c; border-color: #1a2a6c; color: #fff; }
 .lengths button { min-height: 120px; }
 .lengths strong { display: block; font-size: 1.6rem; }
 .lengths small { display: block; margin-top: 6px; font-size: 1rem; color: #666; }
+.fonts button { min-width: 112px; min-height: 76px; }
+.fonts span { display: block; font-size: 2rem; font-weight: normal; line-height: 1.3; }
+.fonts small { display: block; font-size: 0.85rem; color: #666; }
 .repeat { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 8px 0; }
 .repeat input { width: 24px; height: 24px; min-height: 0; }
 summary { min-height: 48px; line-height: 48px; font-size: 1.1rem; cursor: pointer; }

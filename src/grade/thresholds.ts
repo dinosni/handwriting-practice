@@ -28,3 +28,14 @@ export const EVEN = { size: 0.12, line: 6, min: 4 }
 
 /** 이보다 짧은 획은 실수로 찍은 점으로 보고 버린다 */
 export const MIN_STROKE = 2
+
+/**
+ * 글꼴 따라 쓰기(획순 없음). near: 획의 점이 글자에서 이 거리 안이면 벗어나지 않은 것,
+ * reach: 글자의 점이 획에서 이 거리 안이면 덮은 것, cover·off: 통과에 필요한 덮은 비율과 벗어난 비율의 한도.
+ * 태블릿에서 써 보고 맞춰야 하는 값이다.
+ */
+export const TRACE: Record<Level, { near: number; reach: number; cover: number; off: number }> = {
+  general: { near: 5, reach: 7, cover: 0.8, off: 0.15 },
+  child: { near: 8, reach: 10, cover: 0.65, off: 0.25 },
+  teen: { near: 6, reach: 8, cover: 0.75, off: 0.2 },
+}

@@ -1,10 +1,11 @@
+import { fontOf, type FontId } from './fonts.ts'
 import { INK_COLORS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
-export type Settings = { level: Level; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean }
+export type Settings = { level: Level; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId }
 
-const DEFAULTS: Settings = { level: 'general', leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false }
+const DEFAULTS: Settings = { level: 'general', leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic' }
 
 /** 저장이 막혀 있어도 이번 화면에서는 동작하도록 메모리에도 보관한다 */
 export function createStore(storage: Storage | null) {
@@ -31,6 +32,7 @@ export function createStore(storage: Storage | null) {
     color: INK_COLORS.some(c => c.value === saved.color) ? saved.color! : DEFAULTS.color,
     cell: CELL_SIZES.includes(saved.cell as number) ? saved.cell! : DEFAULTS.cell,
     includeDone: saved.includeDone === true,
+    font: fontOf(saved.font).id,
   }
   const readSet = (key: string) => {
     const list = read(key)

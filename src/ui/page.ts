@@ -1,5 +1,5 @@
-import { getGlyph, hasGlyph } from '../data/glyphs.ts'
-import type { GradeResult } from '../grade/grade.ts'
+import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
+import { FONTS, fontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { drawStroke, INK_COLORS, type Look, type PenKind } from '../ink/pens.ts'
 import { gradePage, passedChars } from '../page/grade-page.ts'
@@ -7,16 +7,21 @@ import { createInk, placeStroke, touches, type Ink } from '../page/ink.ts'
 import { layoutPages, shownText, unwritten, type Cell, type Mode } from '../page/layout.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { pageSummary } from '../page/summary.ts'
+import { tracePage } from '../page/trace.ts'
 import type { createStore } from '../store.ts'
 import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
 import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
+import { fontPainter, type Painter } from './font-painter.ts'
 import { drawPageGrid, drawTemplate } from './guide.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
 const MODES: [Mode, string][] = [['trace', '따라 쓰기'], ['copy', '보고 쓰기'], ['blank', '혼자 쓰기']]
 /** 지우개가 닿는 반경(CSS px) */
 const ERASER = 10
+
+/** 칸 하나의 채점. layout은 획 데이터로 채점했을 때의 본보기 */
+type Mark = { passed: boolean; feedback: { message: string }[]; layout?: Layout }
 
 export type PageOptions = {
   text: string
@@ -34,6 +39,10 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
+  // 시험 모드는 획 채점을 재므로 정자만 쓴다
+  const font = testing ? FONTS[0] : fontOf(store.settings().font)
+  let painter: Painter | null = null
+  let closed = false
   // 획마다 쓸 때의 펜과 색을 기억한다
   const looks = new WeakMap<Stroke, { pen: PenKind; color: string }>()
   const excluded = new Set<number>()
@@ -44,7 +53,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   let rows = 0
   let scale = 1 // 칸 하나의 캔버스 px
   let eraser = false
-  let results: Map<number, GradeResult> | null = null
+  let results: Map<number, Mark> | null = null
   let summary: string[] = []
   // 이번에 채점하며 글을 다 쓴 것이 확인되었는가
   let completed = false
@@ -83,14 +92,18 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     ctx.restore()
   }
 
-  /** 획 데이터가 없는 부호·숫자·영어는 글꼴로 보여준다 */
-  function drawChar(ctx: CanvasRenderingContext2D, char: string, alpha: number) {
+  /** 고른 글꼴로, 정자는 획 데이터로 그린다. 획 데이터가 없는 부호·숫자·영어는 안내 글꼴로 */
+  function drawChar(ctx: CanvasRenderingContext2D, char: string, alpha: number, color = '#333333') {
+    if (font.family) {
+      painter?.draw(ctx, char, scale, alpha, color)
+      return
+    }
     if (hasGlyph(char)) {
-      drawTemplate(ctx, getGlyph(char).layouts[0], scale, alpha)
+      drawTemplate(ctx, getGlyph(char).layouts[0], scale, alpha, color)
       return
     }
     ctx.globalAlpha = alpha
-    ctx.fillStyle = '#333333'
+    ctx.fillStyle = color
     ctx.font = `${scale * 0.7}px 'Gowun Dodum', sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -108,7 +121,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     for (const c of cells()) {
       if (!c.char) continue
       if (c.kind === 'model') at(c, () => drawChar(guideCtx, c.char, 1), guideCtx)
-      else if (mode === 'trace') at(c, () => drawChar(guideCtx, c.char, 0.18), guideCtx)
+      else if (mode === 'trace') at(c, () => drawChar(guideCtx, c.char, font.family ? 0.22 : 0.18), guideCtx)
     }
   }
 
@@ -135,7 +148,8 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
           marksCtx.fillRect(0, 0, scale, scale)
         }
         if (selected === c.key) {
-          drawTemplate(marksCtx, result.layout, scale, 0.45, '#2e7d32')
+          if (result.layout) drawTemplate(marksCtx, result.layout, scale, 0.45, '#2e7d32')
+          else drawChar(marksCtx, c.char, 0.45, '#2e7d32')
           marksCtx.strokeStyle = '#1a2a6c'
           marksCtx.lineWidth = scale / 20
           marksCtx.strokeRect(0, 0, scale, scale)
@@ -307,8 +321,18 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   }
 
   function check() {
-    const graded = gradePage(cells(), ink(), store.settings().level)
-    if (!graded.size) {
+    if (font.family && !painter) {
+      notice = '글꼴을 아직 불러오지 못했어요.'
+      renderMessage()
+      return
+    }
+    const level = store.settings().level
+    // 글꼴은 흐린 글자가 있는 따라 쓰기에서만 견준다. 다른 방식은 잘 써도 자리가 달라 틀렸다고 하게 된다
+    const compared = !font.family || mode === 'trace'
+    const graded: Map<number, Mark> = !font.family ? gradePage(cells(), ink(), level)
+      : compared ? tracePage(cells(), ink(), level, painter!.mask)
+      : new Map()
+    if (compared ? !graded.size : !writeCells().some(c => ink().of(c.key).length)) {
       notice = '글자를 써 주세요.'
       renderMessage()
       return
@@ -316,10 +340,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     results = graded
     selected = null
     excluded.clear()
-    summary = pageSummary([...graded].map(([key, result]) => ({
-      user: ink().of(key).map(s => s.map(p => [p.x, p.y] as XY)),
-      template: result.layout.strokes,
-    })))
+    summary = pageSummary([...graded].flatMap(([key, result]) => (result.layout
+      ? [{ user: ink().of(key).map(s => s.map(p => [p.x, p.y] as XY)), template: result.layout.strokes }]
+      : [])))
     if (mode === 'blank' && !testing) passedChars(cells(), graded).forEach(store.markMastered)
     if (lesson && unwritten(text, ink().written()) === 0) {
       completed = everDone = true
@@ -376,7 +399,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         const left = lesson ? unwritten(text, ink().written()) : 0
         if (completed) lines.push(h('strong', { className: 'pass' }, '✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.'))
         lines.push(
-          h('p', {}, `${results.size}칸 중 ${passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.`),
+          h('p', {}, results.size
+            ? `${results.size}칸 중 ${passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.`
+            : '이 글씨체는 따라 쓰기에서만 흐린 글자와 견줘 드려요.'),
           ...(left > 0 ? [h('p', {}, `아직 안 쓴 글자가 ${left}개 있어요. 다 쓰면 ✓ 완료 표시가 돼요.`)] : []),
           ...summary.map(s => h('p', {}, s)))
       }
@@ -486,13 +511,27 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   observer.observe(wrap)
   window.addEventListener('resize', relayout)
   session.clear()
+  if (font.family) notice = '글꼴을 불러오는 중이에요.'
   render()
   relayout()
   reveal()
+  if (font.family) {
+    fontPainter(font.family, text).then(loaded => {
+      if (closed) return
+      painter = loaded
+      notice = ''
+      paint()
+    }, () => {
+      if (closed) return
+      notice = '글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'
+      renderMessage()
+    })
+  }
   // 자모·글자 하나를 고르면 획순부터 보여준다
   if (!testing && [...text].length === 1) openPopup()
 
   return () => {
+    closed = true
     detach()
     observer.disconnect()
     window.removeEventListener('resize', relayout)

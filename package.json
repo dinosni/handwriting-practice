@@ -16,6 +16,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/gowun-dodum": "^6.0.1"
+    "@fontsource/gaegu": "^6.0.1",
+    "@fontsource/gowun-dodum": "^6.0.1",
+    "@fontsource/hi-melody": "^6.0.1",
+    "@fontsource/nanum-brush-script": "^6.0.1",
+    "@fontsource/nanum-myeongjo": "^6.0.1",
+    "@fontsource/nanum-pen-script": "^6.0.1",
+    "@fontsource/poor-story": "^6.0.1"
   }
 }

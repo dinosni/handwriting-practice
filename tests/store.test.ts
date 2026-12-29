@@ -7,15 +7,15 @@ const memory = () => {
 }
 
 test('기본 설정', () => {
-  expect(createStore(null).settings()).toEqual({ level: 'general', leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false })
+  expect(createStore(null).settings()).toEqual({ level: 'general', leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false, font: 'basic' })
 })
 test('설정과 익힌 글자는 다시 열어도 남는다', () => {
   const storage = memory()
   const first = createStore(storage)
-  first.saveSettings({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false })
+  first.saveSettings({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic' })
   first.markMastered('가'); first.markMastered('가')
   const second = createStore(storage)
-  expect(second.settings()).toEqual({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false })
+  expect(second.settings()).toEqual({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic' })
   expect(second.mastered()).toEqual(['가'])
 })
 test('깨진 저장값이나 저장 실패에도 동작', () => {
@@ -33,7 +33,7 @@ test('모양이 다른 저장값은 버린다', () => {
 })
 test('1단계에 저장한 설정은 그대로 읽히고, 모르는 색과 칸 크기는 기본값', () => {
   const read = (json: string) => createStore({ getItem: (k: string) => k === 'settings' ? json : null, setItem: () => {} } as unknown as Storage).settings()
-  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ level: 'child', leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false })
+  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ level: 'child', leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false, font: 'basic' })
   expect(read('{"color":"url(x)","cell":9999}')).toMatchObject({ color: '#222222', cell: null, includeDone: false })
 })
 
@@ -51,4 +51,13 @@ test('완료한 글도 다시 나오기는 기본이 꺼짐', () => {
   expect(store.settings().includeDone).toBe(false)
   store.saveSettings({ ...store.settings(), includeDone: true })
   expect(createStore(storage).settings().includeDone).toBe(true)
+})
+
+test('고른 글꼴은 다시 열어도 남고, 모르는 값은 정자', () => {
+  const storage = memory()
+  const store = createStore(storage)
+  store.saveSettings({ ...store.settings(), font: 'brush' })
+  expect(createStore(storage).settings().font).toBe('brush')
+  storage.setItem('settings', '{"font":"comic"}')
+  expect(createStore(storage).settings().font).toBe('basic')
 })

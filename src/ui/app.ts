@@ -1,6 +1,7 @@
 import { PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
+import { FONTS, fontOf, type FontStyle } from '../fonts.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
 import { createStore } from '../store.ts'
@@ -60,6 +61,7 @@ export function startApp(root: HTMLElement) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, '손글씨 연습'), settingsBar()),
       ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
+      ...(testing ? [] : [fontPicker()]),
       h('p', {}, '길이를 고르면 글이 하나씩 무작위로 나와요. 한 번 다 쓰면 ✓ 완료 표시가 돼요.'),
       ...(message ? [h('p', { className: 'notice' }, message)] : []),
       h('div', { className: 'lengths' }, ...LENGTHS.map(([length, title]) => lengthCard(length, title, done))),
@@ -75,7 +77,26 @@ export function startApp(root: HTMLElement) {
         window.scrollTo(0, 0)
         leave = penCheckScreen(root, list)
       })),
+      h('p', {}, h('a', { href: 'font-licenses.txt', target: '_blank' }, '글꼴 라이선스')),
     )
+  }
+
+  function fontPicker(): HTMLElement {
+    const current = fontOf(store.settings().font)
+    const choice = ({ id, name, family }: FontStyle) => {
+      const sample = h('span', {}, '가나다')
+      if (family) sample.style.fontFamily = `'${family}', 'Gowun Dodum', sans-serif`
+      const control = button('', () => (store.saveSettings({ ...store.settings(), font: id }), list()), id === current.id ? 'on' : '')
+      control.append(sample, h('small', {}, name))
+      control.setAttribute('aria-pressed', String(id === current.id))
+      return control
+    }
+    return h('section', {},
+      h('h2', {}, '글씨체'),
+      h('div', { className: 'group fonts' }, ...FONTS.map(choice)),
+      h('p', {}, current.family
+        ? '흐린 글자를 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요. 획순과 모양 채점은 정자에서만 해요.'
+        : '정자는 획순과 모양까지 채점해요.'))
   }
 
   function lengthCard(length: PhraseLevel, title: string, done: Set<string>): HTMLElement {

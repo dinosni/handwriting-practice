@@ -16,7 +16,7 @@ export function gradePage(cells: Cell[], ink: Ink, level: Level): Map<number, Gr
 }
 
 /** 채점한 칸이 모두 통과한 글자 */
-export function passedChars(cells: Cell[], results: Map<number, GradeResult>): string[] {
+export function passedChars(cells: Cell[], results: Map<number, { passed: boolean }>): string[] {
   const passed = new Map<string, boolean>()
   for (const cell of cells) {
     const result = cell.kind === 'write' ? results.get(cell.key) : undefined
