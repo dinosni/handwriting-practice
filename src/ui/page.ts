@@ -1,7 +1,7 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
 import { FONTS, fontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
-import { drawStroke, INK_COLORS, type Look, type PenKind } from '../ink/pens.ts'
+import { drawStroke, INK_COLORS, PENS, type Look, type PenKind } from '../ink/pens.ts'
 import { gradePage, passedChars } from '../page/grade-page.ts'
 import { createInk, placeStroke, touches, type Ink } from '../page/ink.ts'
 import { layoutPages, shownText, unwritten, type Cell, type Mode } from '../page/layout.ts'
@@ -127,7 +127,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
 
   function drawCellStroke(c: Cell, s: Stroke) {
     const look = looks.get(s)!
-    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, lookOf(look.color)), inkCtx)
+    at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, { ...lookOf(look.color), done: true }), inkCtx)
   }
 
   function paintInk() {
@@ -461,7 +461,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
           ? [h('div', { className: 'group' }, ...(Object.keys(LABELS) as Label[]).map(l =>
               button(LABELS[l], () => (testing.setLabel(l), render()), testing.label() === l ? 'on' : '')))]
           : []),
-        h('div', { className: 'group' }, pen('pencil', '연필'), pen('ballpoint', '볼펜'),
+        h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, name)),
           button('지우개', () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
         h('div', { className: 'group' }, ...INK_COLORS.map(color)),
         h('div', { className: 'group' },

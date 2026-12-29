@@ -223,3 +223,67 @@ test('펜이 멀어지거나 취소되면 버튼 상태를 잊는다', () => {
   s.down(pen(0.5, false, 7))
   expect(s.erasing()).toBe(false)
 })
+
+test('사인펜은 굵고 일정하며, 붓펜은 필압에 크게 반응', () => {
+  const sign = penStyle('sign', 0.1, 0)
+  expect(penStyle('sign', 0.9, 60).width).toBe(sign.width)
+  expect(sign.alpha).toBe(1)
+  expect(sign.width).toBeGreaterThan(penStyle('ballpoint', 0.5, 0).width * 1.8)
+  expect(penStyle('brush', 0.9, 0).width).toBeGreaterThan(penStyle('brush', 0.1, 0).width * 3)
+})
+
+/** 선을 그을 때마다의 굵기 */
+function widths(s: Stroke, kind: 'brush' | 'sign', from = 0, done = false) {
+  const out: number[] = []
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (target, key: string) => key in target ? target[key] : key === 'stroke' ? () => out.push(target.lineWidth as number) : () => {},
+    set: (target, key: string, value) => ((target[key] = value), true),
+  })
+  drawStroke(ctx as unknown as CanvasRenderingContext2D, s, kind, 1, from, { done })
+  return out
+}
+/** 길이 40의 가로획. dt가 작을수록 빠르게 그은 것 */
+const long = (dt: number): Stroke => Array.from({ length: 21 }, (_, i) => ({ x: i * 2, y: 0, p: 0.6, tilt: 0, t: i * dt }))
+const middle = (values: number[]) => values[Math.floor(values.length / 2)]
+
+test('붓펜은 빨리 그으면 가늘어진다', () => {
+  expect(middle(widths(long(4), 'brush'))).toBeLessThan(middle(widths(long(100), 'brush')) * 0.8)
+})
+test('붓펜은 시작이 가늘고, 다 그은 획은 끝도 가늘어진다', () => {
+  const live = widths(long(100), 'brush')
+  expect(live[0]).toBeLessThan(middle(live) * 0.8)
+  expect(live.at(-1)).toBeCloseTo(middle(live))
+  const finished = widths(long(100), 'brush', 0, true)
+  expect(finished.at(-1)!).toBeLessThan(middle(finished) * 0.6)
+})
+test('붓펜은 이어 그려도 한 번에 그린 것과 같다', () => {
+  const s = long(20)
+  expect([...widths(s.slice(0, 9), 'brush'), ...widths(s, 'brush', 9)]).toEqual(widths(s, 'brush'))
+})
+test('붓펜의 점은 끝을 가늘게 하지 않는다', () => {
+  const dot: Stroke = [{ x: 5, y: 5, p: 0.6, tilt: 0, t: 0 }]
+  expect(widths(dot, 'brush', 0, true)[0]).toBeCloseTo(penStyle('brush', 0.6, 0).width)
+})
+test('사인펜은 멈춘 자리만 약하게 번진다', () => {
+  const at = (x: number, t: number) => ({ x, y: 0, p: 0.5, tilt: 0, t })
+  const blots = (s: Stroke) => {
+    const r = recorder()
+    drawStroke(r.ctx, s, 'sign', 1)
+    return r.calls.filter(c => c.startsWith('arc')).length
+  }
+  expect(blots([at(0, 0), at(10, 20), at(20, 40)])).toBe(0)
+  expect(blots([at(0, 0), at(10, 20), at(11, 600)])).toBe(1)
+})
+test('붓펜으로 톡 찍은 점은 움직임이 조금 있어도 작아지지 않는다', () => {
+  const at = (x: number, t: number) => ({ x, y: 5, p: 0.6, tilt: 0, t })
+  const [first] = widths([at(5, 0), at(6.5, 30)], 'brush', 0, true)
+  // 속도에 따른 작은 차이만 있고, 끝 다듬기로 줄지 않는다
+  expect(first).toBeGreaterThan(penStyle('brush', 0.6, 0).width * 0.9)
+})
+test('사인펜은 멈춘 동안 입력이 계속 들어와도 한 번만 번진다', () => {
+  const at = (x: number, t: number) => ({ x, y: 0, p: 0.5, tilt: 0, t })
+  const resting = Array.from({ length: 30 }, (_, i) => at(10 + (i % 2) * 0.3, 20 + i * 16))
+  const r = recorder()
+  drawStroke(r.ctx, [at(0, 0), ...resting, at(30, 520)], 'sign', 1)
+  expect(r.calls.filter(c => c.startsWith('arc'))).toHaveLength(1)
+})

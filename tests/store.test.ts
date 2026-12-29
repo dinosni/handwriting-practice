@@ -61,3 +61,12 @@ test('고른 글꼴은 다시 열어도 남고, 모르는 값은 정자', () => 
   storage.setItem('settings', '{"font":"comic"}')
   expect(createStore(storage).settings().font).toBe('basic')
 })
+
+test('사인펜과 붓펜도 다시 열면 남는다', () => {
+  for (const pen of ['sign', 'brush'] as const) {
+    const storage = memory()
+    const store = createStore(storage)
+    store.saveSettings({ ...store.settings(), pen })
+    expect(createStore(storage).settings().pen).toBe(pen)
+  }
+})

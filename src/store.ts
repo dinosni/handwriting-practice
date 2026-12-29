@@ -1,5 +1,5 @@
 import { fontOf, type FontId } from './fonts.ts'
-import { INK_COLORS, type PenKind } from './ink/pens.ts'
+import { INK_COLORS, PENS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
@@ -28,7 +28,7 @@ export function createStore(storage: Storage | null) {
   let settings: Settings = {
     level: saved.level === 'child' || saved.level === 'teen' ? saved.level : DEFAULTS.level,
     leftHanded: saved.leftHanded === true,
-    pen: saved.pen === 'ballpoint' ? 'ballpoint' : DEFAULTS.pen,
+    pen: PENS.find(p => p.id === saved.pen)?.id ?? DEFAULTS.pen,
     color: INK_COLORS.some(c => c.value === saved.color) ? saved.color! : DEFAULTS.color,
     cell: CELL_SIZES.includes(saved.cell as number) ? saved.cell! : DEFAULTS.cell,
     includeDone: saved.includeDone === true,
