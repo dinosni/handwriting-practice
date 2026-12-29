@@ -1,18 +1,11 @@
-const LIMIT = 20
+const LIMIT = 200
 
-/** 연습할 말: 한글 음절을 앞에서부터 20개까지, 사이의 다른 글자는 빈칸 하나로 */
+/** 연습할 글: 빈칸을 하나로 정리하고 앞에서부터 200자까지 */
 export function phrase(text: string): string {
-  let count = 0
-  let out = ''
-  for (const run of text.normalize('NFC').match(/[가-힣]+/g) ?? []) {
-    const part = run.slice(0, LIMIT - count)
-    if (!part) break
-    out += out ? ` ${part}` : part
-    count += part.length
-  }
-  return out
+  return [...text.normalize('NFC').replace(/\s+/g, ' ').trim()].slice(0, LIMIT).join('').trim()
 }
 
+/** 채점할 수 있는 한글 음절 */
 export function syllables(text: string): string[] {
-  return [...phrase(text).replaceAll(' ', '')]
+  return phrase(text).match(/[가-힣]/g) ?? []
 }
