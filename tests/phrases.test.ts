@@ -10,7 +10,7 @@ function collection() {
   let theme = ''
   return readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/).flatMap(line => {
     if (line.startsWith('### ')) theme = line.slice(4).trim()
-    if (!/^\| K\d{3} /.test(line)) return []
+    if (!/^\| K\d{3,4} /.test(line)) return []
     const [id, level, text] = line.split('|').slice(1, -1).map(c => c.trim())
     return [{ id, level: levels[level], theme, text: text.replaceAll(' / ', ' ').replaceAll('(중략) ', '') }]
   })
@@ -27,12 +27,12 @@ test('문구모음의 한글 문구와 글자 하나 다르지 않다', () => {
 const counts = (list: Phrase[]) => (['child', 'elementary', 'secondary', 'adult'] as const).map(audience =>
   (['word', 'sentence', 'passage'] as const).map(level => list.filter(p => p.audience === audience && p.level === level).length))
 
-test('한글은 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
-  expect(counts(PHRASES)).toEqual(Array(4).fill([90, 90, 30]))
+test('한글은 단계마다 낱말 120, 문장 120, 짧은 글 40', () => {
+  expect(counts(PHRASES)).toEqual(Array(4).fill([120, 120, 40]))
 })
 
-test('영어는 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
-  expect(counts(ENGLISH)).toEqual(Array(4).fill([60, 60, 20]))
+test('영어는 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
+  expect(counts(ENGLISH)).toEqual(Array(4).fill([90, 90, 30]))
 })
 
 test('모든 글에 뜻, 낱말 풀이, 문법이 있다', () => {
@@ -89,7 +89,7 @@ function englishCollection() {
   let heading = ''
   return readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/).flatMap(line => {
     if (line.startsWith('### ')) heading = line.slice(4).trim()
-    if (!/^\| E\d{3} /.test(line)) return []
+    if (!/^\| E\d{3,4} /.test(line)) return []
     const cells = line.split('|').slice(1, -1).map(c => c.trim())
     const own = heading in themes
     const [id, level] = cells
@@ -118,8 +118,8 @@ test('영어 문법 설명은 고교 문법 용어로, 국어는 교과 용어�
   expect(PHRASES.filter(p => !KO_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
 })
 
-test('일본어는 단계마다 낱말 60, 문장 60, 짧은 글 20', () => {
-  expect(counts(JAPANESE)).toEqual(Array(4).fill([60, 60, 20]))
+test('일본어는 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
+  expect(counts(JAPANESE)).toEqual(Array(4).fill([90, 90, 30]))
   expect(new Set(JAPANESE.map(p => p.id)).size).toBe(JAPANESE.length)
   expect(new Set(JAPANESE.map(p => p.text)).size).toBe(JAPANESE.length)
 })
@@ -144,7 +144,7 @@ test('일본어 문법 설명은 문법 용어로 쓴다', () => {
 
 test('일본어 처음 문구는 문구모음과 같다', () => {
   const original = readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/).flatMap(line => {
-    if (!/^\| J\d{3} /.test(line)) return []
+    if (!/^\| J\d{3,4} /.test(line)) return []
     const cells = line.split('|').slice(1, -1).map(c => c.trim())
     // 일상 표는 셋째 칸이 테마
     return [{ id: cells[0], text: /^[가-힣]+$/.test(cells[2]) ? cells[3] : cells[2] }]
@@ -158,4 +158,33 @@ test('일본어 낱말은 짧고 짧은 글은 길다', () => {
     if (p.level === 'word') expect([...p.text].length, p.text).toBeLessThanOrEqual(10)
     if (p.level === 'passage') expect([...p.text].length, p.text).toBeGreaterThanOrEqual(20)
   }
+})
+
+const lengths = (list: Phrase[], audience: string, level: string) =>
+  list.filter(p => p.audience === audience && p.level === level).map(p => [...p.text].length)
+const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+const LANGUAGES: [string, Phrase[], number][] = [['한글', PHRASES, 22], ['영어', ENGLISH, 30], ['일본어', JAPANESE, 16]]
+
+for (const [language, list, childLimit] of LANGUAGES) {
+  test(`${language} 문장과 짧은 글은 단계가 올라갈수록 확실히 길어진다`, () => {
+    for (const level of ['sentence', 'passage']) {
+      const [child, elementary, secondary, adult] = ['child', 'elementary', 'secondary', 'adult'].map(a => average(lengths(list, a, level)))
+      expect(elementary / child, `${level} 초등`).toBeGreaterThan(1.3)
+      expect(secondary / elementary, `${level} 중고등`).toBeGreaterThan(1.2)
+      expect(adult / elementary, `${level} 성인`).toBeGreaterThan(1.2)
+    }
+    expect(Math.max(...lengths(list, 'child', 'sentence'))).toBeLessThanOrEqual(childLimit)
+  })
+  test(`${language} 번호는 숫자 차례대로 놓인다`, () => {
+    const numbers = list.map(p => Number(p.id.slice(1)))
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+  })
+}
+
+test('아동·초등 글에는 직장 말과 어른의 편지 말투가 없다', () => {
+  const young = (list: Phrase[]) => list.filter(p => p.audience === 'child' || p.audience === 'elementary')
+  const found = (list: Phrase[], words: RegExp) => young(list).filter(p => words.test(p.text)).map(p => `${p.id} ${p.text}`)
+  expect(found(PHRASES, /퇴근|출근|업무|결재|회의록|바랍니다|바쁘시|보내 주신|일마다/)).toEqual([])
+  expect(found(ENGLISH, /hope you are doing well|invoice|deadline|sincerely/i)).toEqual([])
+  expect(found(JAPANESE, /お世話になって|貴社|弊社|拝啓|敬具|申し上げ/)).toEqual([])
 })

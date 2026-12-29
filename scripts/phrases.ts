@@ -5,7 +5,7 @@ const LEVELS: Record<string, string> = { 1: 'word', 2: 'sentence', 3: 'passage' 
 const AUDIENCES: Record<string, string> = { 아동: 'child', 초등: 'elementary', 중고등: 'secondary', 성인: 'adult' }
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').split(/\r?\n/)
 const cellsOf = (line: string) => line.split('|').slice(1, -1).map(c => c.trim())
-const isRow = (line: string) => /^\| [KEJ]\d{3} /.test(line)
+const isRow = (line: string) => /^\| [KEJ]\d{3,4} /.test(line)
 // " / "는 시의 줄 나눔, "(중략)"은 건너뛴 곳이라 쓰지 않는다
 const written = (text: string) => text.replaceAll(' / ', ' ').replaceAll('(중략) ', '')
 
@@ -95,7 +95,7 @@ const source = (e: Entry) => {
   const words = e.words.map(pair => `[${pair.map(quote).join(', ')}]`).join(', ')
   return `  { id: ${quote(e.id)}, level: ${quote(e.level)}, audience: ${quote(e.audience)}, theme: ${quote(e.theme)}, text: ${quote(e.text)},${e.reading ? ` reading: ${quote(e.reading)},` : ''}${e.structure ? ` structure: ${quote(e.structure)},` : ''}${e.ruby ? ` ruby: ${quote(e.ruby)},` : ''} meaning: ${quote(e.meaning)}, words: [${words}], grammar: ${quote(e.grammar)} },`
 }
-const all = [...entries.values()].sort((a, b) => a.id.localeCompare(b.id))
+const all = [...entries.values()].sort((a, b) => a.id[0].localeCompare(b.id[0]) || Number(a.id.slice(1)) - Number(b.id.slice(1)))
 const korean = all.filter(e => e.id.startsWith('K')).map(source)
 const english = all.filter(e => e.id.startsWith('E')).map(source)
 const japanese = all.filter(e => e.id.startsWith('J')).map(source)
