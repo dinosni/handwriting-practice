@@ -51,7 +51,7 @@ export type Paper = {
 const MODEL = '#f6f1e7'
 
 /** 원고지. sample은 글자 크기를 맞추는 기준 글자. furigana가 있으면 줄마다 위에 읽기를 따라 쓰는 띠를 둔다 */
-export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample = '한', furigana: Furigana | null = null): Paper {
+export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample = '한', furigana: Furigana | null = null, lang: 'ko' | 'ja' = 'ko'): Paper {
   let painter: Painter | null = null
   const family = font.family
 
@@ -99,7 +99,12 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
     get noJudge() { return t('이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.') },
     strokeOrder: true,
     traceAlpha: family ? 0.22 : 0.18,
-    load: family ? async () => void (painter = await fontPainter(family, needed, sample)) : null,
+    load: family
+      ? async () => {
+          await loadFontCss(lang)
+          painter = await fontPainter(family, needed, sample)
+        }
+      : null,
     ready: () => !family || !!painter,
     size: (width, height) => ({ width: Math.max(1, Math.floor(width / 100)) * 100, height: Math.max(2, Math.floor(height / pitch)) * pitch }),
     // 띠에만 쓴 글씨도 그 글자가 있는 쪽까지 남도록 글자 번호로 바꿔 넘긴다
@@ -132,8 +137,7 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
 /** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다. ruby는 "漢字[かんじ]" 꼴 */
 export function japanesePaper(text: string, font: JaFontStyle, ruby?: string): Paper {
   const furigana = ruby ? parseRuby(ruby) : null
-  const paper = koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null)
-  return { ...paper, strokeOrder: false, load: () => loadFontCss('ja').then(paper.load!) }
+  return { ...koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null, 'ja'), strokeOrder: false }
 }
 
 export function englishPaper(text: string, font: EnFontStyle): Paper {

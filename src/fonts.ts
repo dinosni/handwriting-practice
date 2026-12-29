@@ -1,12 +1,34 @@
+/** 한글 글씨체의 묶음 */
+export const KO_GROUPS = [
+  { id: 'stroke', name: '획순 채점' },
+  { id: 'print', name: '교과서·인쇄' },
+  { id: 'hand', name: '손글씨' },
+  { id: 'brush', name: '붓글씨' },
+] as const
+
 /** 고를 수 있는 글씨체. family가 없는 정자만 획 데이터로 획순까지 채점하고, 나머지는 흐린 글자 따라 쓰기다. */
 export const FONTS = [
-  { id: 'basic', name: '정자', family: null },
-  { id: 'myeongjo', name: '나눔명조', family: 'Nanum Myeongjo' },
-  { id: 'pen', name: '나눔손글씨 펜', family: 'Nanum Pen Script' },
-  { id: 'brush', name: '나눔손글씨 붓', family: 'Nanum Brush Script' },
-  { id: 'gaegu', name: '개구', family: 'Gaegu' },
-  { id: 'melody', name: '하이멜로디', family: 'Hi Melody' },
-  { id: 'poor', name: '푸어스토리', family: 'Poor Story' },
+  { id: 'basic', name: '정자', family: null, group: 'stroke' },
+  { id: 'myeongjo', name: '나눔명조', family: 'Nanum Myeongjo', group: 'print' },
+  { id: 'batang', name: '고운바탕', family: 'Gowun Batang', group: 'print' },
+  { id: 'dodum', name: '고운돋움', family: 'Gowun Dodum', group: 'print' },
+  { id: 'gothic', name: '나눔고딕', family: 'Nanum Gothic', group: 'print' },
+  { id: 'notosans', name: '본고딕', family: 'Noto Sans KR', group: 'print' },
+  { id: 'notoserif', name: '본명조', family: 'Noto Serif KR', group: 'print' },
+  { id: 'myung', name: '송명', family: 'Song Myung', group: 'print' },
+  { id: 'pen', name: '나눔손글씨 펜', family: 'Nanum Pen Script', group: 'hand' },
+  { id: 'gaegu', name: '개구', family: 'Gaegu', group: 'hand' },
+  { id: 'melody', name: '하이멜로디', family: 'Hi Melody', group: 'hand' },
+  { id: 'poor', name: '푸어스토리', family: 'Poor Story', group: 'hand' },
+  { id: 'gamja', name: '감자꽃', family: 'Gamja Flower', group: 'hand' },
+  { id: 'single', name: '싱글데이', family: 'Single Day', group: 'hand' },
+  { id: 'dongle', name: '동글', family: 'Dongle', group: 'hand' },
+  { id: 'cute', name: '귀여운글씨', family: 'Cute Font', group: 'hand' },
+  { id: 'brush', name: '나눔손글씨 붓', family: 'Nanum Brush Script', group: 'brush' },
+  { id: 'yeonsung', name: '연성', family: 'Yeon Sung', group: 'brush' },
+  { id: 'eastdokdo', name: '동해 독도', family: 'East Sea Dokdo', group: 'brush' },
+  { id: 'dokdo', name: '독도', family: 'Dokdo', group: 'brush' },
+  { id: 'kirang', name: '기랑해랑', family: 'Kirang Haerang', group: 'brush' },
 ] as const
 
 export type FontStyle = (typeof FONTS)[number]

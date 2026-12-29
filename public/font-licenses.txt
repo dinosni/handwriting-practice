@@ -99,7 +99,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== nanum-myeongjo =====
+===== Nanum Myeongjo =====
 
 Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
 with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver NanumGothic, NanumMyeongjo, 
@@ -179,7 +179,7 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, 
 OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== nanum-pen-script =====
+===== Nanum Pen Script =====
 
 Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
 with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver 
@@ -279,7 +279,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== nanum-brush-script =====
+===== Nanum Brush Script =====
 
 Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
 with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver 
@@ -476,7 +476,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== hi-melody =====
+===== Hi Melody =====
 
 Copyright (c) YoonDesign Inc. All Rights Reserved.
 
@@ -573,7 +573,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== poor-story =====
+===== Poor Story =====
 
 Copyright (c) YoonDesign Inc. All Rights Reserved.
 
@@ -1449,6 +1449,48 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 ===== 아래 글꼴은 모두 SIL Open Font License 1.1 =====
+
+Gowun Batang
+Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)
+
+Nanum Gothic
+Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
+with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver 
+NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
+NanumBrush, NanumPen, Naver NanumPen.
+
+Noto Sans KR
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+
+Noto Serif KR
+Copyright 2012 Google Inc. All Rights Reserved.
+
+Song Myung
+Copyright 2018 The SongMyung Project Authors
+
+Gamja Flower
+Copyright (c) YoonDesign Inc. All Rights Reserved.
+
+Single Day
+Copyright 2015 DXKorea Inc. All rights reserved.
+
+Dongle
+Copyright 2021 The Dongle Project Authors (https://github.com/yangheeryu/Dongle)
+
+Cute Font
+Copyright 2018 The Cute Font Project Authors
+
+Yeon Sung
+Copyright 2018 The BM YEONSUNG Project Authors
+
+East Sea Dokdo
+Copyright (c) YoonDesign Inc. All Rights Reserved.
+
+Dokdo
+Copyright (c) 2005-2017 FONTRIX. All Rights Reserved.
+
+Kirang Haerang
+Copyright 2018 The Kirang Haerang Project Authors
 
 Comic Neue
 Copyright 2014 The Comic Neue Project Authors (https://github.com/crozynski/comicneue)

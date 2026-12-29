@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, test } from 'vitest'
 import { AUDIENCES, STRICTNESS } from '../src/audience.ts'
 import { ENGLISH, JAPANESE, PHRASES } from '../src/data/phrases.ts'
-import { EN_GROUPS, FONTS, JA_GROUPS } from '../src/fonts.ts'
+import { EN_GROUPS, FONTS, JA_GROUPS, KO_GROUPS } from '../src/fonts.ts'
 import { grade } from '../src/grade/grade.ts'
 import { getGlyph } from '../src/data/glyphs.ts'
 import { setUiLang, t, TEXT } from '../src/i18n.ts'
@@ -28,7 +28,7 @@ const slots = (text: string) => (text.match(/\{\w+\}/g) ?? []).filter(s => s !==
 test('코드에 적은 모든 문구에 영어와 일본어가 있고 빈칸({n})이 같다', () => {
   const used = FILES.flatMap(file => [...code(file).matchAll(KEY)].map(m => m[1].replaceAll("\\'", "'")))
   const data = [
-    ...[...AUDIENCES, ...STRICTNESS, ...PENS, ...EN_GROUPS, ...JA_GROUPS, ...FONTS].map(x => x.name),
+    ...[...AUDIENCES, ...STRICTNESS, ...PENS, ...KO_GROUPS, ...EN_GROUPS, ...JA_GROUPS, ...FONTS].map(x => x.name),
     ...[...PHRASES, ...ENGLISH, ...JAPANESE].map(p => p.theme),
     ...Object.values(LABELS),
     '첫소리', '가운뎃소리', '받침', '자모',

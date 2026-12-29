@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { brotliDecompressSync } from 'node:zlib'
 import { expect, test } from 'vitest'
-import { ENGLISH, JAPANESE } from '../src/data/phrases.ts'
-import { EN_FONTS, JA_FONTS } from '../src/fonts.ts'
+import { GLYPH_CHARS } from '../src/data/glyphs.ts'
+import { ENGLISH, JAPANESE, PHRASES } from '../src/data/phrases.ts'
+import { EN_FONTS, FONTS, JA_FONTS } from '../src/fonts.ts'
 import { parseRuby } from '../src/page/furigana.ts'
 
 const root = new URL('../', import.meta.url)
@@ -70,6 +71,13 @@ const japanese = charsOf([
   'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン',
 ])
 
+const korean = charsOf([...PHRASES.map(p => p.text), ...GLYPH_CHARS])
+const KO_FAMILIES = FONTS.flatMap(f => (f.family ? [f.family] : []))
+
+// 한글은 2,350자만 담은 글꼴이 있어, 문구에 나오는 글자가 다 있는지 본다
+test('한글 글꼴에는 한글 문구의 모든 글자가 있다', () => {
+  expect(KO_FAMILIES.map(f => [f, missing(f, korean)]).filter(([, lost]) => lost)).toEqual([])
+}, 30_000)
 test('영어 글꼴에는 영어 문구의 모든 글자가 있다', () => {
   expect(EN_FONTS.map(f => [f.family, missing(f.family, english)]).filter(([, lost]) => lost)).toEqual([])
 })
@@ -78,10 +86,10 @@ test('일본어 글꼴에는 일본어 문구·후리가나·가나의 모든 �
 }, 30_000)
 
 test('고를 수 있는 글꼴은 모두 앱에 선언하고 라이선스를 적는다', () => {
-  // 영어·일본어의 새 글꼴은 따로 나눠 둔 파일에 선언한다
-  const main = read('src/main.ts') + read('src/fonts-en.ts') + read('src/fonts-ja.ts')
+  // 나중에 더한 글꼴은 언어별로 따로 나눠 둔 파일에 선언한다
+  const main = read('src/main.ts') + read('src/fonts-ko.ts') + read('src/fonts-en.ts') + read('src/fonts-ja.ts')
   const licenses = read('public/font-licenses.txt')
-  const families = [...EN_FONTS, ...JA_FONTS].map(f => f.family)
+  const families = [...KO_FAMILIES, ...[...EN_FONTS, ...JA_FONTS].map(f => f.family)]
   expect(families.filter(f => !main.includes(`'@fontsource/${slug(f)}'`))).toEqual([])
   expect(families.filter(f => !licenses.includes(f))).toEqual([])
 })

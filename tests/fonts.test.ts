@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest'
-import { EN_FONTS, EN_GROUPS, enFontOf, fitGlyph, fitLines, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf } from '../src/fonts.ts'
+import { EN_FONTS, EN_GROUPS, enFontOf, fitGlyph, fitLines, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf, KO_GROUPS } from '../src/fonts.ts'
 
-test('정자가 첫 번째이고 따라 쓰기 글꼴이 여섯 개', () => {
-  expect(FONTS.map(f => f.id)).toEqual(['basic', 'myeongjo', 'pen', 'brush', 'gaegu', 'melody', 'poor'])
-  expect(FONTS[0].family).toBeNull()
+test('한글은 정자가 첫 번째이고, 따라 쓰기 글꼴은 인쇄·손글씨·붓글씨 묶음이다', () => {
+  expect(FONTS[0]).toMatchObject({ id: 'basic', family: null, group: 'stroke' })
   expect(FONTS.slice(1).every(f => f.family)).toBe(true)
+  expect(KO_GROUPS.map(g => [g.id, FONTS.filter(f => f.group === g.id).length])).toEqual([['stroke', 1], ['print', 7], ['hand', 8], ['brush', 5]])
+  // 묶음 순서대로 늘어놓고, 예전에 저장한 값도 읽는다
+  expect(FONTS.map(f => f.group)).toEqual(KO_GROUPS.flatMap(g => FONTS.filter(f => f.group === g.id).map(f => f.group)))
+  expect(['myeongjo', 'pen', 'brush', 'gaegu', 'melody', 'poor'].every(id => fontOf(id).id === id)).toBe(true)
+  expect(new Set(FONTS.map(f => f.id)).size).toBe(FONTS.length)
 })
 test('모르는 글꼴 이름은 정자', () => {
   expect(fontOf('pen').family).toBe('Nanum Pen Script')

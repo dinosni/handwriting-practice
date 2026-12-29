@@ -4,7 +4,7 @@ import { createSession } from '../ink/input.ts'
 import { isJapanese } from '../page/chars.ts'
 import { loadFontCss } from '../font-css.ts'
 import { k, setUiLang, t, type UiLang } from '../i18n.ts'
-import { EN_FONTS, EN_GROUPS, enFontOf, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf } from '../fonts.ts'
+import { EN_FONTS, EN_GROUPS, enFontOf, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf, KO_GROUPS } from '../fonts.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
 import { createStore, strictness } from '../store.ts'
@@ -125,9 +125,9 @@ export function startApp(root: HTMLElement) {
     const { font, fontEn, fontJa } = store.settings()
     // 견본 글씨가 그 글꼴로 보이도록 선언을 받는다
     void loadFontCss(language)
-    type Choice = { id: string; name: string; family: string | null; group?: string }
+    type Choice = { id: string; name: string; family: string | null; group: string }
     const picker: { fonts: readonly Choice[]; groups: readonly { id: string; name: string }[]; current: Choice; sample: string; save(id: string): object } = {
-      ko: { fonts: FONTS, groups: [], current: fontOf(font), sample: '가나다', save: (id: string) => ({ font: fontOf(id).id }) },
+      ko: { fonts: FONTS, groups: KO_GROUPS, current: fontOf(font), sample: '가나다', save: (id: string) => ({ font: fontOf(id).id }) },
       en: { fonts: EN_FONTS, groups: EN_GROUPS, current: enFontOf(fontEn), sample: 'Happy day', save: (id: string) => ({ fontEn: enFontOf(id).id }) },
       ja: { fonts: JA_FONTS, groups: JA_GROUPS, current: jaFontOf(fontJa), sample: 'あア永', save: (id: string) => ({ fontJa: jaFontOf(id).id }) },
     }[language]
@@ -143,12 +143,10 @@ export function startApp(root: HTMLElement) {
     }
     return h('section', {},
       h('h2', {}, t('글씨체')),
-      ...(picker.groups.length
-        ? picker.groups.flatMap(g => [
-            h('h3', {}, t(g.name)),
-            h('div', { className: 'group fonts' }, ...picker.fonts.filter(f => f.group === g.id).map(choice)),
-          ])
-        : [h('div', { className: 'group fonts' }, ...picker.fonts.map(choice))]),
+      ...picker.groups.flatMap(g => [
+        h('h3', {}, t(g.name)),
+        h('div', { className: 'group fonts' }, ...picker.fonts.filter(f => f.group === g.id).map(choice)),
+      ]),
       h('p', {}, language === 'en'
         ? t('4선 노트의 흐린 낱말을 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요.')
         : current.family
