@@ -116,3 +116,7 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 .learn .chunk { display: flex; flex-direction: column; align-items: center; padding: 0 4px; border-bottom: 2px solid #c9d0ea; }
 .learn .chunk small { font-size: 0.75rem; color: #1b2a6b; }
 .learn .note { align-self: center; color: #666; }
+.info { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.info a { padding: 8px 0; }
+/* 광고 단추를 잘못 누르지 않도록 위의 단추들과 넉넉히 떼어 둔다 */
+.ad { max-width: 728px; margin: 150px auto 32px; min-height: 100px; }

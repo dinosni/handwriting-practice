@@ -8,6 +8,7 @@ import { getGlyph } from '../src/data/glyphs.ts'
 import { setUiLang, t, TEXT } from '../src/i18n.ts'
 import { PENS } from '../src/ink/pens.ts'
 import { LABELS } from '../src/testmode/records.ts'
+import { INFO_PAGES } from '../src/site.ts'
 
 afterEach(() => setUiLang('ko'))
 
@@ -28,6 +29,7 @@ const slots = (text: string) => (text.match(/\{\w+\}/g) ?? []).filter(s => s !==
 test('코드에 적은 모든 문구에 영어와 일본어가 있고 빈칸({n})이 같다', () => {
   const used = FILES.flatMap(file => [...code(file).matchAll(KEY)].map(m => m[1].replaceAll("\\'", "'")))
   const data = [
+    ...INFO_PAGES.map(p => p.name),
     ...[...AUDIENCES, ...STRICTNESS, ...PENS, ...KO_GROUPS, ...EN_GROUPS, ...JA_GROUPS, ...FONTS].map(x => x.name),
     ...[...PHRASES, ...ENGLISH, ...JAPANESE].map(p => p.theme),
     ...Object.values(LABELS),

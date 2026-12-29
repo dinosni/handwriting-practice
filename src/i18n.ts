@@ -58,6 +58,10 @@ export const TEXT: Record<string, [string, string]> = {
   '가타카나': ['Katakana', 'カタカナ'],
   'S펜 버튼 확인': ['Check the S Pen button', 'Sペンのボタン確認'],
   '글꼴 라이선스': ['Font licenses', 'フォントのライセンス'],
+  '사이트 소개': ['About', 'このサイトについて'],
+  '글씨 교정 안내': ['Handwriting guide', '字の直し方'],
+  '개인정보처리방침': ['Privacy policy', 'プライバシーポリシー'],
+  '문의': ['Contact', 'お問い合わせ'],
 
   // 글씨체
   '글씨체': ['Writing style', '書体'],

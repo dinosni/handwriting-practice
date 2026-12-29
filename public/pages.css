@@ -1,0 +1,9 @@
+:root { color-scheme: light; font-family: 'Gowun Dodum', system-ui, sans-serif; color: #222; background: #faf8f4; }
+body { max-width: 720px; margin: 0 auto; padding: 16px 20px 48px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid #c9c2b6; }
+nav a, footer a { display: inline-block; padding: 8px 0; }
+a { color: #1a3fa0; }
+h1 { font-size: 1.7rem; line-height: 1.4; }
+h2 { margin-top: 32px; font-size: 1.25rem; }
+li { margin: 4px 0; }
+footer { margin-top: 40px; padding-top: 8px; border-top: 1px solid #c9c2b6; color: #666; font-size: 0.9rem; }

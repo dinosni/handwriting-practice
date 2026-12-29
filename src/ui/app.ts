@@ -1,3 +1,4 @@
+import { createAdBox } from '../ads.ts'
 import { ENGLISH, JAPANESE, PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
@@ -11,6 +12,7 @@ import { createStore, strictness } from '../store.ts'
 import { testPanel } from '../testmode/panel.ts'
 import { createRecorder, type Label } from '../testmode/records.ts'
 import { AUDIENCES, STRICTNESS } from '../audience.ts'
+import { INFO_PAGES } from '../site.ts'
 import { button, h } from './dom.ts'
 import { pageScreen } from './page.ts'
 import { penCheckScreen } from './pen-check.ts'
@@ -37,6 +39,8 @@ export function startApp(root: HTMLElement) {
   const store = createStore(safeStorage())
   // 세션은 하나만 만든다: 펜을 쓰는 사람이라는 사실이 화면을 바꿔도 유지된다
   const session = createSession()
+  // 광고는 목록 화면에만 둔다
+  const ads = createAdBox()
   let leave = () => {}
   // 주소에 ?test=1이 있으면 획을 모으는 시험 모드
   const testing = new URLSearchParams(location.search).has('test')
@@ -113,11 +117,15 @@ export function startApp(root: HTMLElement) {
       ] : []),
       h('p', {}, button(t('S펜 버튼 확인'), () => {
         leave()
+        ads.hide()
         window.scrollTo(0, 0)
         leave = penCheckScreen(root, list)
       })),
-      h('p', {}, h('a', { href: 'font-licenses.txt', target: '_blank' }, t('글꼴 라이선스'))),
+      h('p', { className: 'info' },
+        ...INFO_PAGES.map(p => h('a', { href: p.file }, t(p.name))),
+        h('a', { href: 'font-licenses.txt', target: '_blank' }, t('글꼴 라이선스'))),
     )
+    if (!testing) ads.show()
   }
 
   function fontPicker(): HTMLElement {
@@ -241,6 +249,7 @@ export function startApp(root: HTMLElement) {
       return
     }
     leave()
+    ads.hide()
     window.scrollTo(0, 0)
     leave = pageScreen(root, {
       text,
