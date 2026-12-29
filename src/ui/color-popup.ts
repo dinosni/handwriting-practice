@@ -86,7 +86,7 @@ export function colorPopup(current: string, onPick: (color: string) => void, onC
       canvas,
       brightness,
       h('div', { className: 'rgb' }, preview, ...fields.map(f => h('label', {}, f.name, f.input)), code),
-      h('div', { className: 'group' }, button('닫기', onClose), button('이 색으로 쓰기', () => (onPick(color), onClose()), 'main'))))
+      h('div', { className: 'group' }, button('닫기', onClose), button('이 색으로 바꾸기', () => (onPick(color), onClose()), 'main'))))
   node.setAttribute('role', 'dialog')
   node.setAttribute('aria-label', '색 고르기')
   show()

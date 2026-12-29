@@ -2,7 +2,8 @@ import { getGlyph } from '../data/glyphs.ts'
 import { colorPopup } from './color-popup.ts'
 import { enFontOf, FONTS, fontOf, jaFontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
-import { drawStroke, INK_COLORS, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
+import { recolor, selectSlot } from '../ink/palette.ts'
+import { drawStroke, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
 import { createVerdicts, passedChars } from '../page/grade-page.ts'
 import { createInk, placeInBoxes, touches, type Ink } from '../page/ink.ts'
 import type { Mode } from '../page/layout.ts'
@@ -323,7 +324,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   function openColors() {
     popup = colorPopup(store.settings().color, color => {
       eraser = false
-      store.saveSettings({ ...store.settings(), color })
+      store.saveSettings(recolor(store.settings(), color))
       render()
     }, closePopup)
     root.append(popup.node)
@@ -467,21 +468,20 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
           store.saveSettings({ ...store.settings(), pen: value })
           render()
         }, !eraser && settings.pen === value ? 'on' : '')
-      const color = ({ name, value }: (typeof INK_COLORS)[number]) => {
+      // 색 칸 다섯 개. 고른 칸을 한 번 더 누르면 그 칸의 색을 스펙트럼에서 바꾼다
+      const color = (value: string, i: number) => {
+        const chosen = !eraser && settings.slot === i
         const swatch = button('', () => {
+          if (chosen) return openColors()
           eraser = false
-          store.saveSettings({ ...store.settings(), color: value })
+          store.saveSettings(selectSlot(store.settings(), i))
           render()
-        }, `color ${!eraser && settings.color === value ? 'on' : ''}`)
+        }, `color ${chosen ? 'on' : ''}`)
         swatch.style.background = value
-        swatch.setAttribute('aria-label', name)
+        swatch.setAttribute('aria-label', `${i + 1}번 색 ${value}`)
+        swatch.setAttribute('aria-pressed', String(chosen))
         return swatch
       }
-      // 다섯 색에 없는 색을 쓰는 중이면 단추가 그 색이 된다
-      const own = !INK_COLORS.some(c => c.value === settings.color)
-      const more = button('', openColors, `color more ${!eraser && own ? 'on' : ''}`)
-      if (own) more.style.background = settings.color
-      more.setAttribute('aria-label', '색 더 고르기')
       const size = (label: string, step: -1 | 1) => {
         const control = button(label, () => setCell(step))
         control.disabled = cell === CELL_SIZES[step < 0 ? 0 : CELL_SIZES.length - 1]
@@ -510,7 +510,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
           : []),
         h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, name)),
           button('지우개', () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
-        h('div', { className: 'group' }, ...INK_COLORS.map(color), more),
+        h('div', { className: 'group' }, ...settings.colors.map(color), button('색 바꾸기', () => ((eraser = false), openColors(), render()))),
         h('div', { className: 'group' }, thickness('펜 가늘게', -1), nib, thickness('펜 굵게', 1)),
         h('div', { className: 'group' },
           button('되돌리기', () => (ink().undo(), paintInk())),
