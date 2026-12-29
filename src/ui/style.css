@@ -47,6 +47,7 @@ button:disabled { opacity: 0.5; }
 /* 도구는 손바닥이 닿지 않게 글씨 칸 위(가로 화면은 옆)에 둔다 */
 .source { height: 3.2em; overflow-y: auto; margin-bottom: 8px; text-align: center; font-size: 1.15rem; line-height: 1.5; word-break: keep-all; }
 .source.done::before { content: '✓ 완료  '; color: #2e7d32; font-weight: bold; }
+.source small { display: block; font-size: 0.85rem; color: #777; }
 .pager { display: flex; align-items: center; gap: 8px; min-width: 150px; justify-content: flex-end; }
 .practice { display: flex; gap: 12px; align-items: flex-start; }
 .practice.left { flex-direction: row-reverse; }

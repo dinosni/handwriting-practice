@@ -1,7 +1,7 @@
-import { PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
+import { ENGLISH, PHRASES, type Phrase, type PhraseLevel } from '../data/phrases.ts'
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
-import { FONTS, fontOf, type FontStyle } from '../fonts.ts'
+import { EN_FONTS, enFontOf, FONTS, fontOf } from '../fonts.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
 import { createStore } from '../store.ts'
@@ -33,7 +33,10 @@ export function startApp(root: HTMLElement) {
   let tester = ''
   let label: Label = 'good'
   // 직접 입력한 말은 저장하지 않고 이 화면에만 남긴다
-  let typed = ''
+  const typed = { ko: '', en: '' }
+  // 시험 모드는 한글 획 채점만 잰다
+  const lang = () => (testing ? 'ko' : store.settings().lang)
+  const phrases = () => (lang() === 'en' ? ENGLISH : PHRASES)
   // 글 직접 고르기를 펼쳐 두었는가, 목록에 한 번 보여줄 말
   let browsing = false
   const openLengths = new Set<PhraseLevel>()
@@ -46,7 +49,10 @@ export function startApp(root: HTMLElement) {
       button(label, () => (store.saveSettings({ ...store.settings(), level: value, cell: null }), list()), settings.level === value ? 'on' : '')
     const hand = (value: boolean, label: string) =>
       button(label, () => (store.saveSettings({ ...store.settings(), leftHanded: value }), list()), settings.leftHanded === value ? 'on' : '')
+    const language = (value: 'ko' | 'en', label: string) =>
+      button(label, () => (store.saveSettings({ ...store.settings(), lang: value }), list()), settings.lang === value ? 'on' : '')
     return h('div', { className: 'settings' },
+      ...(testing ? [] : [h('div', { className: 'group' }, language('ko', '한글'), language('en', 'English'))]),
       h('div', { className: 'group' }, level('child', '아동'), level('teen', '청소년'), level('general', '성인')),
       h('div', { className: 'group' }, hand(false, '오른손잡이'), hand(true, '왼손잡이')))
   }
@@ -70,9 +76,11 @@ export function startApp(root: HTMLElement) {
       browse(done, star),
       h('h2', {}, '직접 입력'),
       textForm(),
-      h('h2', {}, '자모와 글자'),
-      h('div', { className: 'chars' },
-        ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
+      ...(lang() === 'ko' ? [
+        h('h2', {}, '자모와 글자'),
+        h('div', { className: 'chars' },
+          ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
+      ] : []),
       h('p', {}, button('S펜 버튼 확인', () => {
         leave()
         window.scrollTo(0, 0)
@@ -83,25 +91,29 @@ export function startApp(root: HTMLElement) {
   }
 
   function fontPicker(): HTMLElement {
-    const current = fontOf(store.settings().font)
-    const choice = ({ id, name, family }: FontStyle) => {
-      const sample = h('span', {}, '가나다')
+    const english = lang() === 'en'
+    const current = english ? enFontOf(store.settings().fontEn) : fontOf(store.settings().font)
+    const choice = ({ id, name, family }: { id: string; name: string; family: string | null }) => {
+      const sample = h('span', {}, english ? 'Abc' : '가나다')
       if (family) sample.style.fontFamily = `'${family}', 'Gowun Dodum', sans-serif`
-      const control = button('', () => (store.saveSettings({ ...store.settings(), font: id }), list()), id === current.id ? 'on' : '')
+      const save = () => store.saveSettings({ ...store.settings(), ...(english ? { fontEn: enFontOf(id).id } : { font: fontOf(id).id }) })
+      const control = button('', () => (save(), list()), id === current.id ? 'on' : '')
       control.append(sample, h('small', {}, name))
       control.setAttribute('aria-pressed', String(id === current.id))
       return control
     }
     return h('section', {},
       h('h2', {}, '글씨체'),
-      h('div', { className: 'group fonts' }, ...FONTS.map(choice)),
-      h('p', {}, current.family
-        ? '흐린 글자를 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요. 획순과 모양 채점은 정자에서만 해요.'
-        : '정자는 획순과 모양까지 채점해요.'))
+      h('div', { className: 'group fonts' }, ...(english ? EN_FONTS : FONTS).map(choice)),
+      h('p', {}, english
+        ? '4선 노트의 흐린 낱말을 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요.'
+        : current.family
+          ? '흐린 글자를 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요. 획순과 모양 채점은 정자에서만 해요.'
+          : '정자는 획순과 모양까지 채점해요.'))
   }
 
   function lengthCard(length: PhraseLevel, title: string, done: Set<string>): HTMLElement {
-    const pool = PHRASES.filter(p => p.level === length)
+    const pool = phrases().filter(p => p.level === length)
     const count = pool.filter(p => done.has(p.id)).length
     const finished = count === pool.length && !store.settings().includeDone
     const again = () => {
@@ -130,13 +142,15 @@ export function startApp(root: HTMLElement) {
       h('summary', {}, '글 직접 고르기'),
       // 글이 많아서 길이별로 따로 펼친다
       ...LENGTHS.map(([length, title]) => {
-        const pool = PHRASES.filter(p => p.level === length)
+        const pool = phrases().filter(p => p.level === length)
         const group = h('details', { open: openLengths.has(length) },
           h('summary', {}, `${title} ${pool.length}개`),
           h('div', { className: `phrases ${length}` },
             ...pool.map(p =>
               h('button', { type: 'button', onclick: () => open(p.text, p), className: done.has(p.id) ? 'done' : '' },
-                h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme), h('span', {}, p.text + star(p.text))))))
+                h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme),
+                h('span', {}, p.meaning ? p.text : p.text + star(p.text)),
+                p.meaning ? h('small', {}, p.meaning) : null))))
         group.ontoggle = () => (group.open ? openLengths.add(length) : openLengths.delete(length))
         return group
       }))
@@ -146,7 +160,7 @@ export function startApp(root: HTMLElement) {
 
   /** 그 길이에서 다음 글을 무작위로 연다. 남은 글이 없으면 목록으로 */
   function start(length: PhraseLevel, current?: string) {
-    const next = pickNext(PHRASES.filter(p => p.level === length), new Set(store.done()), store.settings().includeDone, current)
+    const next = pickNext(phrases().filter(p => p.level === length), new Set(store.done()), store.settings().includeDone, current)
     if (next) {
       open(next.text, next)
       return
@@ -160,18 +174,20 @@ export function startApp(root: HTMLElement) {
     const input = document.createElement('textarea')
     input.rows = 2
     input.maxLength = 200
-    input.value = typed
-    input.placeholder = '쓰고 싶은 글 (200자까지)'
+    const language = lang()
+    input.value = typed[language]
+    input.placeholder = language === 'en' ? '쓰고 싶은 영어 (200자까지)' : '쓰고 싶은 글 (200자까지)'
     input.setAttribute('aria-label', '연습할 글')
-    input.oninput = () => (typed = input.value)
+    input.oninput = () => (typed[language] = input.value)
     const error = h('p', { className: 'error' })
     error.setAttribute('role', 'alert')
     return h('form', {
       className: 'text',
       onsubmit: (e: SubmitEvent) => {
         e.preventDefault()
-        if (syllables(input.value).length) open(phrase(input.value))
-        else error.textContent = '한글 글자를 적어 주세요.'
+        const writable = language === 'en' ? /[A-Za-z]/.test(input.value) : syllables(input.value).length > 0
+        if (writable) open(phrase(input.value))
+        else error.textContent = language === 'en' ? '영어 글자를 적어 주세요.' : '한글 글자를 적어 주세요.'
       },
     }, input, h('button', { type: 'submit' }, '연습하기'), error)
   }
@@ -185,6 +201,8 @@ export function startApp(root: HTMLElement) {
     window.scrollTo(0, 0)
     leave = pageScreen(root, {
       text,
+      lang: lang(),
+      note: source?.meaning,
       session,
       store,
       testing: testing ? { tester, recorder, label: () => label, setLabel: next => (label = next) } : null,

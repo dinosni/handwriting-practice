@@ -17,12 +17,16 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource/andika": "^6.0.1",
+    "@fontsource/dancing-script": "^6.0.1",
     "@fontsource/gaegu": "^6.0.1",
     "@fontsource/gowun-dodum": "^6.0.1",
+    "@fontsource/great-vibes": "^6.0.2",
     "@fontsource/hi-melody": "^6.0.1",
     "@fontsource/nanum-brush-script": "^6.0.1",
     "@fontsource/nanum-myeongjo": "^6.0.1",
     "@fontsource/nanum-pen-script": "^6.0.1",
+    "@fontsource/playwrite-us-trad": "^6.0.0",
     "@fontsource/poor-story": "^6.0.1"
   }
 }

@@ -1,13 +1,16 @@
 import type { Stroke, XY } from '../types.ts'
 import { bbox } from '../grade/geometry.ts'
 
-/** 페이지 좌표(칸 = 100)의 획을, 가운데가 있는 칸과 그 칸 안 좌표로 바꾼다 */
-export function placeStroke(s: Stroke, cols: number, rows: number): { row: number; col: number; stroke: Stroke } {
+type Area = { x: number; y: number; w: number; h: number; pad: number }
+
+/** 페이지 좌표(칸 = 100)의 획을, 가운데가 있는 상자와 그 상자의 글자 원점 기준 좌표로 바꾼다 */
+export function placeInBoxes<B extends Area>(s: Stroke, boxes: B[]): { box: B; stroke: Stroke } {
   const { cx, cy } = bbox([s.map(p => [p.x, p.y] as XY)])
-  const clamp = (v: number, max: number) => Math.min(max - 1, Math.max(0, Math.floor(v / 100)))
-  const col = clamp(cx, cols)
-  const row = clamp(cy, rows)
-  return { row, col, stroke: s.map(p => ({ ...p, x: p.x - col * 100, y: p.y - row * 100 })) }
+  const far = (b: B) => Math.hypot(Math.max(b.x - cx, 0, cx - b.x - b.w), Math.max(b.y - cy, 0, cy - b.y - b.h))
+  const box = boxes.find(b => cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h)
+    // 종이 밖으로 나간 획은 가장 가까운 상자
+    ?? boxes.reduce((best, b) => (far(b) < far(best) ? b : best))
+  return { box, stroke: s.map(p => ({ ...p, x: p.x - box.x - box.pad, y: p.y - box.y })) }
 }
 
 function toSegment([x, y]: XY, a: XY, b: XY): number {

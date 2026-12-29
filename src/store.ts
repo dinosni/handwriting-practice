@@ -1,11 +1,11 @@
-import { fontOf, type FontId } from './fonts.ts'
+import { enFontOf, fontOf, type EnFontId, type FontId } from './fonts.ts'
 import { INK_COLORS, PEN_WIDTHS, PENS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
-export type Settings = { level: Level; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number }
+export type Settings = { level: Level; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en'; fontEn: EnFontId }
 
-const DEFAULTS: Settings = { level: 'general', leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1 }
+const DEFAULTS: Settings = { level: 'general', leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' }
 
 /** 저장이 막혀 있어도 이번 화면에서는 동작하도록 메모리에도 보관한다 */
 export function createStore(storage: Storage | null) {
@@ -34,6 +34,8 @@ export function createStore(storage: Storage | null) {
     includeDone: saved.includeDone === true,
     font: fontOf(saved.font).id,
     width: PEN_WIDTHS.includes(saved.width as number) ? saved.width! : DEFAULTS.width,
+    lang: saved.lang === 'en' ? 'en' : DEFAULTS.lang,
+    fontEn: enFontOf(saved.fontEn).id,
   }
   const readSet = (key: string) => {
     const list = read(key)

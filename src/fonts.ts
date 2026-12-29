@@ -24,3 +24,30 @@ export function fitGlyph({ ascent, descent, width }: { ascent: number; descent: 
   const size = 7200 / extent
   return { size, baseline: 50 + ((ascent - descent) / 2) * (size / 100) }
 }
+
+/** 영어 글씨체. 획 데이터가 아직 없어 모두 흐린 글자 따라 쓰기다. */
+export const EN_FONTS = [
+  { id: 'andika', name: '인쇄체', family: 'Andika' },
+  { id: 'playwrite', name: '필기체', family: 'Playwrite US Trad' },
+  { id: 'dancing', name: '댄싱 스크립트', family: 'Dancing Script' },
+  { id: 'vibes', name: '그레이트 바이브스', family: 'Great Vibes' },
+] as const
+
+export type EnFontStyle = (typeof EN_FONTS)[number]
+export type EnFontId = EnFontStyle['id']
+
+export const enFontOf = (id: unknown): EnFontStyle => EN_FONTS.find(f => f.id === id) ?? EN_FONTS[0]
+
+/** 4선 노트의 밑줄 위치. 줄 하나의 높이 안에서, 칸 = 100 기준 */
+export const BASE = 76
+
+/**
+ * 100px로 잰 x 높이·올림획·내림획에서, 올림획이 60·내림획이 30 안에 드는 글꼴 크기와
+ * 그 글꼴에 맞는 4선의 높이를 정한다.
+ */
+export function fitLines({ xHeight, ascent, descent }: { xHeight: number; ascent: number; descent: number }) {
+  if (!(xHeight > 0 && ascent > 0 && descent > 0)) return { size: 75, top: 16, mid: 46, bottom: 98 }
+  const size = Math.min(6000 / ascent, 3000 / descent)
+  const at = (px: number) => Math.round((px * size) / 100)
+  return { size, top: BASE - at(ascent), mid: BASE - at(xHeight), bottom: BASE + at(descent) }
+}

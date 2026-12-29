@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { getGlyph, hasGlyph } from '../src/data/glyphs.ts'
 import { createVerdicts, gradePage, passedChars } from '../src/page/grade-page.ts'
-import { createInk, placeStroke, touches } from '../src/page/ink.ts'
+import { createInk, touches } from '../src/page/ink.ts'
 import { layoutPages, pageText, shownText, unjudged, type Cell } from '../src/page/layout.ts'
 import { pageSummary } from '../src/page/summary.ts'
 import type { Stroke, XY } from '../src/types.ts'
@@ -43,13 +43,6 @@ test('화면을 돌려 칸 수가 바뀌어도 같은 글자는 같은 열쇠', 
   expect(keys(4, 6)).toEqual(keys(7, 3))
 })
 
-test('획은 가운데가 있는 칸의 좌표로 옮긴다', () => {
-  const stroke: Stroke = [{ x: 190, y: 110, p: 0.5, tilt: 0, t: 0 }, { x: 250, y: 150, p: 0.5, tilt: 0, t: 8 }]
-  const placed = placeStroke(stroke, 4, 3)
-  expect([placed.row, placed.col]).toEqual([1, 2])
-  expect(placed.stroke.map(p => [p.x, p.y])).toEqual([[-10, 10], [50, 50]])
-  expect(placeStroke([{ x: -5, y: 999, p: 0.5, tilt: 0, t: 0 }], 4, 3)).toMatchObject({ row: 2, col: 0 })
-})
 test('지우개는 지나간 자리의 획만 고른다', () => {
   const line: Stroke = [{ x: 0, y: 0, p: 0.5, tilt: 0, t: 0 }, { x: 100, y: 0, p: 0.5, tilt: 0, t: 8 }]
   expect(touches(line, [[50, 9]], 10)).toBe(true)

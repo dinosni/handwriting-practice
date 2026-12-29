@@ -62,7 +62,7 @@ export function layoutPages(text: string, cols: number, rows: number, mode: Mode
 }
 
 /** 쓰는 칸에 있는 글. 자리 번호가 건너뛴 곳은 띄어쓰기다. */
-export function pageText(cells: Cell[]): string {
+export function pageText(cells: Pick<Cell, 'kind' | 'char' | 'key'>[]): string {
   let out = ''
   let previous = -2
   for (const cell of cells.filter(c => c.kind === 'write' && c.char).sort((a, b) => a.key - b.key)) {

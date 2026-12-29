@@ -1,5 +1,5 @@
 export type PhraseLevel = 'word' | 'sentence' | 'passage'
-export type Phrase = { id: string; level: PhraseLevel; theme: string; text: string }
+export type Phrase = { id: string; level: PhraseLevel; theme: string; text: string; meaning?: string }
 
 /** 문구모음.md의 한글 문구. scripts/phrases.ts로 만들므로 직접 고치지 않는다. */
 export const PHRASES: Phrase[] = [
@@ -243,4 +243,32 @@ export const PHRASES: Phrase[] = [
   { id: 'K238', level: 'sentence', theme: '업무', text: '빠른 검토에 감사드립니다.' },
   { id: 'K239', level: 'passage', theme: '업무', text: '안녕하세요. 요청하신 자료를 보내 드립니다. 표의 숫자는 지난달 말을 기준으로 정리했습니다. 확인 후 의견 부탁드립니다.' },
   { id: 'K240', level: 'passage', theme: '업무', text: '이번 주 할 일을 공유합니다. 월요일에는 초안을 검토하고, 수요일에 최종안을 정합니다. 금요일까지 발송을 마칠 예정입니다.' },
+]
+
+/** 영어 문구. meaning은 우리말 뜻 */
+export const ENGLISH: Phrase[] = [
+  { id: 'E001', level: 'word', theme: '속담·명언', text: 'Never give up', meaning: '절대 포기하지 마라' },
+  { id: 'E002', level: 'sentence', theme: '속담·명언', text: 'Practice makes perfect.', meaning: '연습이 완벽을 만든다' },
+  { id: 'E003', level: 'sentence', theme: '속담·명언', text: 'Where there is a will, there is a way.', meaning: '뜻이 있는 곳에 길이 있다' },
+  { id: 'E004', level: 'passage', theme: '속담·명언', text: 'Actions speak louder than words. Look before you leap. Well begun is half done.', meaning: '말보다 행동. 돌다리도 두드려라. 시작이 반.' },
+  { id: 'E005', level: 'word', theme: '문학', text: 'To be, or not to be', meaning: '사느냐 죽느냐' },
+  { id: 'E006', level: 'sentence', theme: '문학', text: 'All the world\'s a stage, and all the men and women merely players.', meaning: '세상은 무대, 모두는 배우' },
+  { id: 'E007', level: 'sentence', theme: '문학', text: 'It is a truth universally acknowledged, that a single man in possession of a good fortune must be in want of a wife.', meaning: '재산 많은 독신 남성에게 아내가 필요하다는 것은 누구나 인정하는 진리다' },
+  { id: 'E008', level: 'passage', theme: '문학', text: 'Hope is the thing with feathers That perches in the soul, And sings the tune without the words, And never stops at all,', meaning: '희망은 깃털 달린 것, 영혼에 앉아 가사 없는 노래를 끝없이 부른다' },
+  { id: 'E009', level: 'passage', theme: '문학', text: 'It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness.', meaning: '최고의 시절이자 최악의 시절, 지혜의 시대이자 어리석음의 시대' },
+  { id: 'E010', level: 'sentence', theme: '연설', text: 'The only thing we have to fear is fear itself.', meaning: '두려워할 것은 두려움뿐' },
+  { id: 'E011', level: 'sentence', theme: '연설', text: 'Ask not what your country can do for you; ask what you can do for your country.', meaning: '나라가 무엇을 해 줄지 말고 무엇을 할지 물으라' },
+  { id: 'E012', level: 'passage', theme: '연설', text: 'That government of the people, by the people, for the people, shall not perish from the earth.', meaning: '국민의, 국민에 의한, 국민을 위한 정부는 사라지지 않을 것' },
+  { id: 'E013', level: 'word', theme: '일상', text: 'morning walk', meaning: '아침 산책' },
+  { id: 'E014', level: 'sentence', theme: '일상', text: 'I made a cup of tea and opened the window.', meaning: '차를 끓이고 창을 열었다' },
+  { id: 'E015', level: 'passage', theme: '일상', text: 'The rain stopped in the afternoon. I took my bike to the park. The air smelled like wet grass.', meaning: '비 갠 오후의 공원' },
+  { id: 'E016', level: 'word', theme: '학교', text: 'my classroom', meaning: '우리 교실' },
+  { id: 'E017', level: 'sentence', theme: '학교', text: 'May I ask a question, please?', meaning: '질문해도 될까요?' },
+  { id: 'E018', level: 'passage', theme: '학교', text: 'Today we planted beans in small cups. I put mine by the window. I will water it every morning.', meaning: '콩 심기' },
+  { id: 'E019', level: 'word', theme: '편지', text: 'Thank you', meaning: '고맙습니다' },
+  { id: 'E020', level: 'sentence', theme: '편지', text: 'I hope you are doing well.', meaning: '잘 지내길 바라' },
+  { id: 'E021', level: 'passage', theme: '편지', text: 'Dear Sam, thank you for the lovely book. I have already read half of it. Let\'s talk about it soon.', meaning: '책 선물 감사 편지' },
+  { id: 'E022', level: 'word', theme: '업무', text: 'next steps', meaning: '다음 할 일' },
+  { id: 'E023', level: 'sentence', theme: '업무', text: 'Please send the draft by Friday noon.', meaning: '금요일 정오까지 초안 부탁' },
+  { id: 'E024', level: 'passage', theme: '업무', text: 'Here is a short summary of our meeting. The launch moves to next week. Owners stay the same.', meaning: '회의 요약' },
 ]

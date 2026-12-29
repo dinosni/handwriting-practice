@@ -60,3 +60,20 @@ test('한 쪽에서는 쓴 한글 칸만 채점한다', () => {
   const cells = [cell(0, '이', 'write'), cell(1, '.', 'write'), cell(2, '이', 'model'), cell(3, '이', 'write')]
   expect([...tracePage(cells, ink, 'general', () => bar).keys()]).toEqual([0])
 })
+
+test('넓은 낱말 모양도 견주고, 그때는 i의 점 같은 짧은 획도 센다', () => {
+  // 너비 200, 높이 120: 긴 가로 막대와 그 위의 점
+  const mask = new Uint8Array(200 * 120)
+  for (let x = 20; x < 180; x++) for (let y = 70; y < 76; y++) mask[y * 200 + x] = 1
+  for (let x = 160; x < 168; x++) for (let y = 30; y < 38; y++) mask[y * 200 + x] = 1
+  const body = line(20, 73, 180, 73)
+  const dot = line(163.5, 34, 164.5, 34)
+  const size = { width: 200, height: 120, keepDots: true }
+  const without = traceMatch(mask, [body], 'general', size)!
+  const with_ = traceMatch(mask, [body, dot], 'general', size)!
+  expect(without.off).toBe(0)
+  expect(with_.cover).toBeGreaterThan(without.cover)
+  expect(with_.passed).toBe(true)
+  // 점만 찍은 것은 여전히 채점하지 않는다
+  expect(traceMatch(mask, [dot], 'general', size)).toBeNull()
+})

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { getGlyph } from '../src/data/glyphs.ts'
-import { PHRASES } from '../src/data/phrases.ts'
+import { ENGLISH, PHRASES } from '../src/data/phrases.ts'
 import { phrase, syllables } from '../src/practice/input-text.ts'
 
 /** 문구모음.md의 한글 표. 테마는 바로 위의 ### 제목, 칸은 번호·단계·문구·출처·쓰기 포인트 */
@@ -61,4 +61,29 @@ test('200자까지', () => {
 test('연습할 한글이 없으면 음절이 없다', () => {
   expect(syllables('ㅋㅋ abc')).toEqual([])
   expect(syllables('')).toEqual([])
+})
+
+/** 영어 표는 앞 세 테마가 번호·단계·문구·출처·뜻, 마지막 표가 번호·단계·테마·문구·뜻 */
+function englishCollection() {
+  const levels = { 1: 'word', 2: 'sentence', 3: 'passage' } as Record<string, string>
+  const themes: Record<string, string> = { Proverbs: '속담·명언', Literature: '문학', Speeches: '연설', Daily: '일상', School: '학교', Letter: '편지', Work: '업무' }
+  let heading = ''
+  return readFileSync(new URL('../문구모음.md', import.meta.url), 'utf8').split(/\r?\n/).flatMap(line => {
+    if (line.startsWith('### ')) heading = line.slice(4).trim()
+    if (!/^\| E\d{3} /.test(line)) return []
+    const cells = line.split('|').slice(1, -1).map(c => c.trim())
+    const own = heading in themes
+    const [id, level] = cells
+    return [{
+      id, level: levels[level], theme: themes[own ? heading : cells[2]],
+      text: cells[own ? 2 : 3].replaceAll(' / ', ' '), meaning: cells[4],
+    }]
+  })
+}
+
+test('영어 문구도 문구모음과 같고 뜻이 붙는다', () => {
+  expect(ENGLISH).toEqual(englishCollection())
+  const count = (level: string) => ENGLISH.filter(p => p.level === level).length
+  expect([count('word'), count('sentence'), count('passage')]).toEqual([6, 10, 8])
+  expect(ENGLISH.every(p => p.theme && p.meaning && /^[ -~]+$/.test(p.text))).toBe(true)
 })

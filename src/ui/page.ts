@@ -1,30 +1,30 @@
-import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
-import { FONTS, fontOf } from '../fonts.ts'
+import { getGlyph } from '../data/glyphs.ts'
+import { enFontOf, FONTS, fontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { drawStroke, INK_COLORS, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
-import { createVerdicts, gradePage, passedChars } from '../page/grade-page.ts'
-import { createInk, placeStroke, touches, type Ink } from '../page/ink.ts'
-import { layoutPages, shownText, unjudged, type Cell, type Mode } from '../page/layout.ts'
+import { createVerdicts, passedChars } from '../page/grade-page.ts'
+import { createInk, placeInBoxes, touches, type Ink } from '../page/ink.ts'
+import type { Mode } from '../page/layout.ts'
+import type { Box } from '../page/lines.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { pageSummary } from '../page/summary.ts'
-import { tracePage } from '../page/trace.ts'
 import type { createStore } from '../store.ts'
 import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
 import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
-import { fontPainter, type Painter } from './font-painter.ts'
-import { drawPageGrid, drawTemplate } from './guide.ts'
+import { drawTemplate } from './guide.ts'
+import { englishPaper, koreanPaper, type Mark, type Size } from './paper.ts'
 import { strokesPopup } from './strokes-popup.ts'
 
 const MODES: [Mode, string][] = [['trace', '따라 쓰기'], ['copy', '보고 쓰기'], ['blank', '혼자 쓰기']]
 /** 지우개가 닿는 반경(CSS px) */
 const ERASER = 10
 
-/** 칸 하나의 채점. layout은 획 데이터로 채점했을 때의 본보기 */
-type Mark = { passed: boolean; feedback: { message: string }[]; layout?: Layout }
-
 export type PageOptions = {
   text: string
+  lang: 'ko' | 'en'
+  /** 글 아래에 덧붙일 말(영어 문구의 뜻) */
+  note?: string
   session: Session
   store: ReturnType<typeof createStore>
   /** 시험 모드에서 획을 모을 때만 */
@@ -35,23 +35,22 @@ export type PageOptions = {
 }
 
 /** 화면을 만들어 root에 붙이고, 떠날 때 부를 정리 함수를 돌려준다 */
-export function pageScreen(root: HTMLElement, { text, session, store, testing, lesson, onExit }: PageOptions): () => void {
+export function pageScreen(root: HTMLElement, { text, lang, note, session, store, testing, lesson, onExit }: PageOptions): () => void {
   // 시험 모드는 본보기를 옆에 두고 쓰는 방식만 쓴다
   let mode: Mode = testing ? 'copy' : 'trace'
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
   const verdicts: Record<Mode, ReturnType<typeof createVerdicts>> = { trace: createVerdicts(inks.trace), copy: createVerdicts(inks.copy), blank: createVerdicts(inks.blank) }
   // 시험 모드는 획 채점을 재므로 정자만 쓴다
-  const font = testing ? FONTS[0] : fontOf(store.settings().font)
-  let painter: Painter | null = null
+  const paper = lang === 'en' ? englishPaper(text, enFontOf(store.settings().fontEn))
+    : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
   let closed = false
   // 획마다 쓸 때의 펜, 색, 굵기를 기억한다
   const looks = new WeakMap<Stroke, { pen: PenKind; color: string; width: number }>()
   const excluded = new Set<number>()
-  let pages: Cell[][] = [[]]
+  let pages: Box[][] = [[]]
   let page = 0
   let cell = cellSize(store.settings())
-  let cols = 0
-  let rows = 0
+  let size: Size = { width: 0, height: 0 }
   let scale = 1 // 칸 하나의 캔버스 px
   let eraser = false
   let results: Map<number, Mark> | null = null
@@ -88,47 +87,26 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   const NIB = 1.4
   const lookOf = (color: string, width: number): Look => ({ color, nib: NIB * width * window.devicePixelRatio })
 
-  function at(cellAt: Cell, draw: () => void, ctx: CanvasRenderingContext2D) {
+  /** 상자의 글자 원점으로 옮겨 그린다 */
+  function at(box: Box, draw: () => void, ctx: CanvasRenderingContext2D) {
     ctx.save()
-    ctx.translate(cellAt.col * scale, cellAt.row * scale)
+    ctx.translate(((box.x + box.pad) * scale) / 100, (box.y * scale) / 100)
     draw()
     ctx.restore()
   }
 
-  /** 고른 글꼴로, 정자는 획 데이터로 그린다. 획 데이터가 없는 부호·숫자·영어는 안내 글꼴로 */
-  function drawChar(ctx: CanvasRenderingContext2D, char: string, alpha: number, color = '#333333') {
-    if (font.family) {
-      painter?.draw(ctx, char, scale, alpha, color)
-      return
-    }
-    if (hasGlyph(char)) {
-      drawTemplate(ctx, getGlyph(char).layouts[0], scale, alpha, color)
-      return
-    }
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = color
-    ctx.font = `${scale * 0.7}px 'Gowun Dodum', sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    // 원고지의 마침표와 쉼표는 칸의 왼쪽 아래에 찍는다
-    const low = char === '.' || char === ','
-    ctx.fillText(char, scale * (low ? 0.25 : 0.5), scale * (low ? 0.6 : 0.5))
-  }
-
   function paintGuide() {
+    const k = scale / 100
     guideCtx.clearRect(0, 0, guide.width, guide.height)
-    for (const c of cells()) {
-      if (c.kind === 'model') at(c, () => ((guideCtx.fillStyle = '#f6f1e7'), guideCtx.fillRect(0, 0, scale, scale)), guideCtx)
-    }
-    drawPageGrid(guideCtx, cols, rows, scale)
+    paper.background(guideCtx, cells(), size, k)
     for (const c of cells()) {
       if (!c.char) continue
-      if (c.kind === 'model') at(c, () => drawChar(guideCtx, c.char, 1), guideCtx)
-      else if (mode === 'trace') at(c, () => drawChar(guideCtx, c.char, font.family ? 0.22 : 0.18), guideCtx)
+      if (c.kind === 'model') at(c, () => paper.text(guideCtx, c, k, 1), guideCtx)
+      else if (mode === 'trace') at(c, () => paper.text(guideCtx, c, k, paper.traceAlpha), guideCtx)
     }
   }
 
-  function drawCellStroke(c: Cell, s: Stroke) {
+  function drawCellStroke(c: Box, s: Stroke) {
     const look = looks.get(s)!
     at(c, () => drawStroke(inkCtx, s, look.pen, scale / 100, 0, { ...lookOf(look.color, look.width), done: true }), inkCtx)
   }
@@ -145,24 +123,26 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
       const result = results.get(c.key)
       if (!result) continue
       at(c, () => {
+        const k = scale / 100
+        const area = [-c.pad * k, 0, c.w * k, c.h * k] as const
         const out = testing && excluded.has(c.key)
         if (!result.passed && !out) {
           marksCtx.fillStyle = 'rgba(198, 40, 40, 0.10)'
-          marksCtx.fillRect(0, 0, scale, scale)
+          marksCtx.fillRect(...area)
         }
         if (selected === c.key) {
           if (result.layout) drawTemplate(marksCtx, result.layout, scale, 0.45, '#2e7d32')
-          else drawChar(marksCtx, c.char, 0.45, '#2e7d32')
+          else paper.text(marksCtx, c, k, 0.45, '#2e7d32')
           marksCtx.strokeStyle = '#1a2a6c'
           marksCtx.lineWidth = scale / 20
-          marksCtx.strokeRect(0, 0, scale, scale)
+          marksCtx.strokeRect(...area)
         }
         // 색만으로 나타내지 않고 모양을 함께 쓴다
         marksCtx.fillStyle = out ? '#777777' : result.passed ? '#2e7d32' : '#c62828'
         marksCtx.font = `bold ${scale * 0.26}px sans-serif`
         marksCtx.textAlign = 'right'
         marksCtx.textBaseline = 'top'
-        marksCtx.fillText(out ? '−' : result.passed ? '○' : '✕', scale * 0.97, scale * 0.03)
+        marksCtx.fillText(out ? '−' : result.passed ? '○' : '✕', (c.w - c.pad - 3) * k, 3 * k)
       }, marksCtx)
     }
   }
@@ -196,7 +176,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     erased = path.length
     const radius = (ERASER * 100) / cell
     const hits = writeCells().flatMap(c => {
-      const local = from.map(([x, y]) => [x - c.col * 100, y - c.row * 100] as XY)
+      const local = from.map(([x, y]) => [x - c.x - c.pad, y - c.y] as XY)
       return ink().of(c.key).filter(s => touches(s, local, radius)).map(stroke => ({ key: c.key, stroke }))
     })
     if (!hits.length) return
@@ -220,9 +200,10 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         rub(s)
         continue
       }
-      const placed = placeStroke(s, cols, rows)
-      const target = writeCells().find(c => c.row === placed.row && c.col === placed.col)
-      if (!target) continue // 본보기 칸에 쓴 것은 버린다
+      if (!cells().length) continue // 글꼴을 받기 전
+      const placed = placeInBoxes(s, cells())
+      const target = placed.box
+      if (target.kind !== 'write') continue // 본보기 칸에 쓴 것은 버린다
       const { pen, color, width } = store.settings()
       looks.set(placed.stroke, { pen, color, width })
       ink().add(target.key, placed.stroke)
@@ -244,24 +225,24 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     const width = wrap.clientWidth
     if (!width) return
     const top = wrap.getBoundingClientRect().top + window.scrollY
-    const nextCols = Math.max(1, Math.floor(width / cell))
-    const nextRows = Math.max(2, Math.floor((window.innerHeight - top - 12) / cell))
+    const unit = cell / 100
+    const next = paper.size(width / unit, (window.innerHeight - top - 12) / unit)
     const nextScale = cell * window.devicePixelRatio
-    if (nextCols === cols && nextRows === rows && nextScale === scale) return
-    ;[cols, rows, scale] = [nextCols, nextRows, nextScale]
-    sheet.style.width = `${cols * cell}px`
-    sheet.style.height = `${rows * cell}px`
+    if (next.width === size.width && next.height === size.height && nextScale === scale) return
+    ;[size, scale] = [next, nextScale]
+    sheet.style.width = `${size.width * unit}px`
+    sheet.style.height = `${size.height * unit}px`
     for (const layer of layers) {
-      layer.width = Math.round(cols * scale)
-      layer.height = Math.round(rows * scale)
+      layer.width = Math.round((size.width * scale) / 100)
+      layer.height = Math.round((size.height * scale) / 100)
     }
     drawing = null
     build()
   }
 
-  /** 지금 방식과 칸 수로 쪽을 다시 나눠 그린다 */
+  /** 지금 방식과 종이 크기로 쪽을 다시 나눠 그린다 */
   function build() {
-    pages = layoutPages(text, cols, rows, mode, ink().written())
+    pages = paper.pages(size, mode, ink().written())
     page = Math.min(page, pages.length - 1)
     paint()
   }
@@ -293,7 +274,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     hidden = false
     renderSource()
     if (mode !== 'blank') return
-    const seconds = Math.max(5, [...shownText(pages, page, text)].length * 0.3)
+    const seconds = Math.max(5, [...paper.shown(pages, page)].length * 0.3)
     peek = window.setTimeout(() => {
       hidden = true
       renderSource()
@@ -324,17 +305,13 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   }
 
   function check() {
-    if (font.family && !painter) {
+    if (!paper.ready()) {
       notice = '글꼴을 아직 불러오지 못했어요.'
       renderMessage()
       return
     }
-    const level = store.settings().level
-    // 글꼴은 흐린 글자가 있는 따라 쓰기에서만 견준다. 다른 방식은 잘 써도 자리가 달라 틀렸다고 하게 된다
-    const compared = !font.family || mode === 'trace'
-    const graded: Map<number, Mark> = !font.family ? gradePage(cells(), ink(), level)
-      : compared ? tracePage(cells(), ink(), level, painter!.mask)
-      : new Map()
+    const compared = paper.judges(mode)
+    const graded: Map<number, Mark> = compared ? paper.judge(cells(), ink(), store.settings().level) : new Map()
     if (compared ? !graded.size : !writeCells().some(c => ink().of(c.key).length)) {
       notice = '글자를 써 주세요.'
       renderMessage()
@@ -348,7 +325,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
       ? [{ user: ink().of(key).map(s => s.map(p => [p.x, p.y] as XY)), template: result.layout.strokes }]
       : [])))
     if (mode === 'blank' && !testing) passedChars(cells(), graded).forEach(store.markMastered)
-    if (lesson && unjudged(text, verdicts[mode].keys()) === 0) {
+    if (lesson && paper.unjudged(verdicts[mode].keys()) === 0) {
       completed = everDone = true
       lesson.complete()
     }
@@ -375,8 +352,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   }
 
   function renderSource() {
-    const value = shownText(pages, page, text)
-    source.textContent = mode === 'blank' && hidden && !results ? [...value].map(c => (hasGlyph(c) ? '□' : c)).join('') : value
+    const value = paper.shown(pages, page)
+    const covered = mode === 'blank' && hidden && !results
+    source.replaceChildren(covered ? paper.hide(value) : value, ...(note ? [h('small', {}, note)] : []))
     source.classList.toggle('done', everDone)
   }
 
@@ -400,14 +378,14 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         }
       } else {
         const passed = [...results.values()].filter(r => r.passed).length
-        const left = lesson ? unjudged(text, verdicts[mode].keys()) : 0
+        const left = lesson ? paper.unjudged(verdicts[mode].keys()) : 0
         if (completed) lines.push(h('strong', { className: 'pass' }, '✓ 완료! 다시 연습하거나 다음 글로 넘어가세요.'))
         lines.push(
           h('p', {}, results.size
-            ? `${results.size}칸 중 ${passed}칸을 잘 썼어요. 칸을 누르면 고칠 점이 보여요.`
-            : '이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.'),
+            ? `${results.size}${paper.count} 중 ${passed}${paper.count}을 잘 썼어요. ${paper.count}을 누르면 고칠 점이 보여요.`
+            : paper.noJudge),
           ...(left > 0 && results.size
-            ? [h('p', {}, `아직 판정받지 않은 글자가 ${left}개 있어요. ${pages.length > 1 ? '쪽마다 ' : ''}다 쓰고 '다 썼어요'를 누르면 ✓ 완료 표시가 돼요.`)]
+            ? [h('p', {}, `${paper.left(left)} ${pages.length > 1 ? '쪽마다 ' : ''}다 쓰고 '다 썼어요'를 누르면 ✓ 완료 표시가 돼요.`)]
             : []),
           ...summary.map(s => h('p', {}, s)))
       }
@@ -493,7 +471,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
         h('div', { className: 'group' }, size('칸 작게', -1), size('칸 크게', 1)),
         h('div', { className: 'group' },
           // 혼자 쓰기에서는 본보기를 보여주지 않는다
-          mode === 'blank' ? button('문장 보기', reveal) : button('획순 보기', openPopup),
+          mode === 'blank' ? button('문장 보기', reveal) : paper.strokeOrder ? button('획순 보기', openPopup) : null,
           button('다 썼어요', check, 'main')))
     }
 
@@ -523,9 +501,9 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   sheet.onclick = e => {
     if (!results) return
     const rect = sheet.getBoundingClientRect()
-    const col = Math.floor((e.clientX - rect.left) / cell)
-    const row = Math.floor((e.clientY - rect.top) / cell)
-    const target = writeCells().find(c => c.row === row && c.col === col)
+    const x = ((e.clientX - rect.left) * 100) / cell
+    const y = ((e.clientY - rect.top) * 100) / cell
+    const target = writeCells().find(c => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h)
     selected = target && results.has(target.key) ? target.key : null
     paintMarks()
     renderMessage()
@@ -534,16 +512,15 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
   observer.observe(wrap)
   window.addEventListener('resize', relayout)
   session.clear()
-  if (font.family) notice = '글꼴을 불러오는 중이에요.'
+  if (paper.load) notice = '글꼴을 불러오는 중이에요.'
   render()
   relayout()
   reveal()
-  if (font.family) {
-    fontPainter(font.family, text).then(loaded => {
+  if (paper.load) {
+    paper.load().then(() => {
       if (closed) return
-      painter = loaded
       notice = ''
-      paint()
+      build()
     }, () => {
       if (closed) return
       notice = '글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'
@@ -551,7 +528,7 @@ export function pageScreen(root: HTMLElement, { text, session, store, testing, l
     })
   }
   // 자모·글자 하나를 고르면 획순부터 보여준다
-  if (!testing && [...text].length === 1) openPopup()
+  if (!testing && paper.strokeOrder && [...text].length === 1) openPopup()
 
   return () => {
     closed = true
