@@ -1,0 +1,11 @@
+// 일본어 글씨체 선언. font-css.ts가 필요할 때 받는다
+import '@fontsource/biz-udgothic'
+import '@fontsource/noto-sans-jp'
+import '@fontsource/shippori-mincho'
+import '@fontsource/zen-maru-gothic'
+import '@fontsource/kiwi-maru'
+import '@fontsource/yusei-magic'
+import '@fontsource/hachi-maru-pop'
+import '@fontsource/yuji-boku'
+import '@fontsource/yuji-mai'
+import '@fontsource/zen-antique'

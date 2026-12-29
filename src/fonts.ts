@@ -25,12 +25,50 @@ export function fitGlyph({ ascent, descent, width }: { ascent: number; descent: 
   return { size, baseline: 50 + ((ascent - descent) / 2) * (size / 100) }
 }
 
+/** 영어 글씨체의 묶음. 따라 하기 쉬운 것부터 */
+export const EN_GROUPS = [
+  { id: 'print', name: '또박또박 인쇄체' },
+  { id: 'hand', name: '손글씨 (안 이어 쓰기)' },
+  { id: 'school', name: '학교 필기체 (따라 하기 쉬움)' },
+  { id: 'fancy', name: '멋 필기체 (어려움)' },
+] as const
+
 /** 영어 글씨체. 획 데이터가 아직 없어 모두 흐린 글자 따라 쓰기다. */
 export const EN_FONTS = [
-  { id: 'andika', name: '인쇄체', family: 'Andika' },
-  { id: 'playwrite', name: '필기체', family: 'Playwrite US Trad' },
-  { id: 'dancing', name: '댄싱 스크립트', family: 'Dancing Script' },
-  { id: 'vibes', name: '그레이트 바이브스', family: 'Great Vibes' },
+  { id: 'andika', name: 'Andika', family: 'Andika', group: 'print' },
+  { id: 'comic', name: 'Comic Neue', family: 'Comic Neue', group: 'print' },
+  { id: 'patrick', name: 'Patrick Hand', family: 'Patrick Hand', group: 'print' },
+  { id: 'delius', name: 'Delius', family: 'Delius', group: 'print' },
+  { id: 'kalam', name: 'Kalam', family: 'Kalam', group: 'hand' },
+  { id: 'handlee', name: 'Handlee', family: 'Handlee', group: 'hand' },
+  { id: 'gochi', name: 'Gochi Hand', family: 'Gochi Hand', group: 'hand' },
+  { id: 'indie', name: 'Indie Flower', family: 'Indie Flower', group: 'hand' },
+  { id: 'architect', name: 'Architects Daughter', family: 'Architects Daughter', group: 'hand' },
+  { id: 'shadows', name: 'Shadows Into Light', family: 'Shadows Into Light', group: 'hand' },
+  { id: 'shortstack', name: 'Short Stack', family: 'Short Stack', group: 'hand' },
+  { id: 'gloria', name: 'Gloria Hallelujah', family: 'Gloria Hallelujah', group: 'hand' },
+  { id: 'caveat', name: 'Caveat', family: 'Caveat', group: 'hand' },
+  // Playwrite는 나라별 학교에서 가르치는 필기체다
+  { id: 'us-modern', name: 'Playwrite US Modern', family: 'Playwrite US Modern', group: 'school' },
+  { id: 'gb-s', name: 'Playwrite GB S', family: 'Playwrite GB S', group: 'school' },
+  { id: 'dk', name: 'Playwrite DK Uloopet', family: 'Playwrite DK Uloopet', group: 'school' },
+  { id: 'gb-j', name: 'Playwrite GB J', family: 'Playwrite GB J', group: 'school' },
+  { id: 'au-qld', name: 'Playwrite AU QLD', family: 'Playwrite AU QLD', group: 'school' },
+  { id: 'au-nsw', name: 'Playwrite AU NSW', family: 'Playwrite AU NSW', group: 'school' },
+  { id: 'nz', name: 'Playwrite NZ', family: 'Playwrite NZ', group: 'school' },
+  { id: 'ie', name: 'Playwrite IE', family: 'Playwrite IE', group: 'school' },
+  { id: 'ca', name: 'Playwrite CA', family: 'Playwrite CA', group: 'school' },
+  { id: 'za', name: 'Playwrite ZA', family: 'Playwrite ZA', group: 'school' },
+  { id: 'playwrite', name: 'Playwrite US Trad', family: 'Playwrite US Trad', group: 'school' },
+  { id: 'cedarville', name: 'Cedarville Cursive', family: 'Cedarville Cursive', group: 'school' },
+  { id: 'dancing', name: 'Dancing Script', family: 'Dancing Script', group: 'fancy' },
+  { id: 'courgette', name: 'Courgette', family: 'Courgette', group: 'fancy' },
+  { id: 'pacifico', name: 'Pacifico', family: 'Pacifico', group: 'fancy' },
+  { id: 'sacramento', name: 'Sacramento', family: 'Sacramento', group: 'fancy' },
+  { id: 'allura', name: 'Allura', family: 'Allura', group: 'fancy' },
+  { id: 'parisienne', name: 'Parisienne', family: 'Parisienne', group: 'fancy' },
+  { id: 'vibes', name: 'Great Vibes', family: 'Great Vibes', group: 'fancy' },
+  { id: 'alex', name: 'Alex Brush', family: 'Alex Brush', group: 'fancy' },
 ] as const
 
 export type EnFontStyle = (typeof EN_FONTS)[number]
@@ -52,12 +90,30 @@ export function fitLines({ xHeight, ascent, descent }: { xHeight: number; ascent
   return { size, top: BASE - at(ascent), mid: BASE - at(xHeight), bottom: BASE + at(descent) }
 }
 
+/** 일본어 글씨체의 묶음 */
+export const JA_GROUPS = [
+  { id: 'print', name: '교과서·인쇄' },
+  { id: 'round', name: '둥근 글씨' },
+  { id: 'hand', name: '손글씨' },
+  { id: 'brush', name: '붓글씨' },
+] as const
+
 /** 일본어 글씨체. 획 데이터가 없어 모두 흐린 글자 따라 쓰기다. */
 export const JA_FONTS = [
-  { id: 'klee', name: '교과서체', family: 'Klee One' },
-  { id: 'kurenaido', name: '펜글씨', family: 'Zen Kurenaido' },
-  { id: 'yomogi', name: '손글씨', family: 'Yomogi' },
-  { id: 'syuku', name: '붓글씨', family: 'Yuji Syuku' },
+  { id: 'klee', name: 'Klee One', family: 'Klee One', group: 'print' },
+  { id: 'biz', name: 'BIZ UDGothic', family: 'BIZ UDGothic', group: 'print' },
+  { id: 'noto', name: 'Noto Sans JP', family: 'Noto Sans JP', group: 'print' },
+  { id: 'shippori', name: 'Shippori Mincho', family: 'Shippori Mincho', group: 'print' },
+  { id: 'zenmaru', name: 'Zen Maru Gothic', family: 'Zen Maru Gothic', group: 'round' },
+  { id: 'kiwi', name: 'Kiwi Maru', family: 'Kiwi Maru', group: 'round' },
+  { id: 'kurenaido', name: 'Zen Kurenaido', family: 'Zen Kurenaido', group: 'hand' },
+  { id: 'yomogi', name: 'Yomogi', family: 'Yomogi', group: 'hand' },
+  { id: 'yusei', name: 'Yusei Magic', family: 'Yusei Magic', group: 'hand' },
+  { id: 'hachi', name: 'Hachi Maru Pop', family: 'Hachi Maru Pop', group: 'hand' },
+  { id: 'syuku', name: 'Yuji Syuku', family: 'Yuji Syuku', group: 'brush' },
+  { id: 'boku', name: 'Yuji Boku', family: 'Yuji Boku', group: 'brush' },
+  { id: 'mai', name: 'Yuji Mai', family: 'Yuji Mai', group: 'brush' },
+  { id: 'antique', name: 'Zen Antique', family: 'Zen Antique', group: 'brush' },
 ] as const
 
 export type JaFontStyle = (typeof JA_FONTS)[number]

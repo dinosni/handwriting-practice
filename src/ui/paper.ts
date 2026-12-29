@@ -1,4 +1,5 @@
 import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
+import { loadFontCss } from '../font-css.ts'
 import { BASE, fitLines, type EnFontStyle, type FontStyle, type JaFontStyle } from '../fonts.ts'
 import { isJapanese } from '../page/chars.ts'
 import { charKey, furiganaBoxes, parseRuby, RUBY, type Furigana } from '../page/furigana.ts'
@@ -130,7 +131,8 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
 /** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다. ruby는 "漢字[かんじ]" 꼴 */
 export function japanesePaper(text: string, font: JaFontStyle, ruby?: string): Paper {
   const furigana = ruby ? parseRuby(ruby) : null
-  return { ...koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null), strokeOrder: false }
+  const paper = koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null)
+  return { ...paper, strokeOrder: false, load: () => loadFontCss('ja').then(paper.load!) }
 }
 
 export function englishPaper(text: string, font: EnFontStyle): Paper {
@@ -141,6 +143,7 @@ export function englishPaper(text: string, font: EnFontStyle): Paper {
   let measure: Measure | null = null
 
   async function load() {
+    await loadFontCss('en')
     await document.fonts.load(css(100), text)
     offscreen.font = css(100)
     fit = fitLines({

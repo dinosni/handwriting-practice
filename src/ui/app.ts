@@ -2,7 +2,8 @@ import { ENGLISH, JAPANESE, PHRASES, type Phrase, type PhraseLevel } from '../da
 import { GLYPH_CHARS } from '../data/glyphs.ts'
 import { createSession } from '../ink/input.ts'
 import { isJapanese } from '../page/chars.ts'
-import { EN_FONTS, enFontOf, FONTS, fontOf, JA_FONTS, jaFontOf } from '../fonts.ts'
+import { loadFontCss } from '../font-css.ts'
+import { EN_FONTS, EN_GROUPS, enFontOf, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf } from '../fonts.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
 import { createStore, strictness } from '../store.ts'
@@ -109,13 +110,16 @@ export function startApp(root: HTMLElement) {
   function fontPicker(): HTMLElement {
     const language = lang()
     const { font, fontEn, fontJa } = store.settings()
-    const picker = {
-      ko: { fonts: FONTS, current: fontOf(font), sample: '가나다', save: (id: string) => ({ font: fontOf(id).id }) },
-      en: { fonts: EN_FONTS, current: enFontOf(fontEn), sample: 'Abc', save: (id: string) => ({ fontEn: enFontOf(id).id }) },
-      ja: { fonts: JA_FONTS, current: jaFontOf(fontJa), sample: 'あア永', save: (id: string) => ({ fontJa: jaFontOf(id).id }) },
+    // 견본 글씨가 그 글꼴로 보이도록 선언을 받는다
+    void loadFontCss(language)
+    type Choice = { id: string; name: string; family: string | null; group?: string }
+    const picker: { fonts: readonly Choice[]; groups: readonly { id: string; name: string }[]; current: Choice; sample: string; save(id: string): object } = {
+      ko: { fonts: FONTS, groups: [], current: fontOf(font), sample: '가나다', save: (id: string) => ({ font: fontOf(id).id }) },
+      en: { fonts: EN_FONTS, groups: EN_GROUPS, current: enFontOf(fontEn), sample: 'Happy day', save: (id: string) => ({ fontEn: enFontOf(id).id }) },
+      ja: { fonts: JA_FONTS, groups: JA_GROUPS, current: jaFontOf(fontJa), sample: 'あア永', save: (id: string) => ({ fontJa: jaFontOf(id).id }) },
     }[language]
     const { current } = picker
-    const choice = ({ id, name, family }: { id: string; name: string; family: string | null }) => {
+    const choice = ({ id, name, family }: Choice) => {
       const sample = h('span', { lang: language }, picker.sample)
       if (family) sample.style.fontFamily = `'${family}', 'Gowun Dodum', sans-serif`
       const control = button('', () => (store.saveSettings({ ...store.settings(), ...picker.save(id) }), list()), id === current.id ? 'on' : '')
@@ -125,7 +129,12 @@ export function startApp(root: HTMLElement) {
     }
     return h('section', {},
       h('h2', {}, '글씨체'),
-      h('div', { className: 'group fonts' }, ...picker.fonts.map(choice)),
+      ...(picker.groups.length
+        ? picker.groups.flatMap(g => [
+            h('h3', {}, g.name),
+            h('div', { className: 'group fonts' }, ...picker.fonts.filter(f => f.group === g.id).map(choice)),
+          ])
+        : [h('div', { className: 'group fonts' }, ...picker.fonts.map(choice))]),
       h('p', {}, language === 'en'
         ? '4선 노트의 흐린 낱말을 따라 쓰면 겹친 정도와 벗어난 정도를 알려드려요.'
         : current.family
