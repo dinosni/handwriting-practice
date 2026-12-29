@@ -11,9 +11,9 @@ export const INK_COLORS = [
 ]
 
 /** 굵기는 칸 = 100 기준. 펜은 보이는 모양만 바꾸고 채점에는 쓰지 않는다. */
-export function penStyle(kind: PenKind, p: number, tilt: number): { width: number; alpha: number; color: string } {
-  if (kind === 'ballpoint') return { width: 1.2, alpha: 1, color: '#1a2a6c' }
-  return { width: (1.4 + 0.8 * p) * (1 + Math.min(tilt, 60) / 60), alpha: 0.45 + 0.45 * p, color: '#333333' }
+export function penStyle(kind: PenKind, p: number, tilt: number, color?: string): { width: number; alpha: number; color: string } {
+  if (kind === 'ballpoint') return { width: 1.2, alpha: 1, color: color ?? '#1a2a6c' }
+  return { width: (1.4 + 0.8 * p) * (1 + Math.min(tilt, 60) / 60), alpha: 0.45 + 0.45 * p, color: color ?? '#333333' }
 }
 
 /** 다시 그려도 같은 입자가 나오도록 위치에서 만드는 0..1 값 */
@@ -22,9 +22,12 @@ const noise = (a: number, b: number) => {
   return v - Math.floor(v)
 }
 
-function segment(ctx: CanvasRenderingContext2D, a: Point, b: Point, index: number, kind: PenKind, px: number) {
-  const style = penStyle(kind, b.p, b.tilt)
-  const width = style.width * px
+/** nib는 굵기 단위 하나가 몇 px인지. 없으면 칸 크기를 따른다. */
+export type Look = { color?: string; nib?: number }
+
+function segment(ctx: CanvasRenderingContext2D, a: Point, b: Point, index: number, kind: PenKind, px: number, look: Look) {
+  const style = penStyle(kind, b.p, b.tilt, look.color)
+  const width = style.width * (look.nib ?? px)
   ctx.globalAlpha = style.alpha
   if (kind === 'ballpoint') {
     ctx.strokeStyle = style.color
@@ -51,8 +54,8 @@ function segment(ctx: CanvasRenderingContext2D, a: Point, b: Point, index: numbe
 }
 
 /** from은 이미 그린 점의 수. 그 뒤의 구간만 그린다. */
-export function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, kind: PenKind, pxPerUnit: number, from = 0) {
-  if (s.length === 1 && from === 0) segment(ctx, s[0], { ...s[0], x: s[0].x + 0.01 }, 1, kind, pxPerUnit)
-  for (let i = Math.max(1, from); i < s.length; i++) segment(ctx, s[i - 1], s[i], i, kind, pxPerUnit)
+export function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, kind: PenKind, pxPerUnit: number, from = 0, look: Look = {}) {
+  if (s.length === 1 && from === 0) segment(ctx, s[0], { ...s[0], x: s[0].x + 0.01 }, 1, kind, pxPerUnit, look)
+  for (let i = Math.max(1, from); i < s.length; i++) segment(ctx, s[i - 1], s[i], i, kind, pxPerUnit, look)
   ctx.globalAlpha = 1
 }

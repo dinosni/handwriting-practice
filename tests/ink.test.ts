@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { attach, createSession, toCell, type PenEvent } from '../src/ink/input.ts'
+import { attach, createSession, isEraser, toCell, type PenEvent } from '../src/ink/input.ts'
 import { drawStroke, penStyle } from '../src/ink/pens.ts'
 import type { Stroke } from '../src/types.ts'
 
@@ -120,4 +120,52 @@ test('펜을 뗄 때의 필압 0은 직전 필압을 따른다', () => {
   const s = createSession()
   s.down(ev(1, 'pen', 0, 0, 0.2, 0)); s.move(ev(1, 'pen', 5, 0, 0.2, 10)); s.up(ev(1, 'pen', 6, 0, 0, 20))
   expect(s.strokes()[0].map(p => p.p)).toEqual([0.2, 0.2, 0.2])
+})
+
+test('펜의 옆 버튼이나 지우개 끝은 지우개로 본다', () => {
+  const pen = (button: number, buttons: number) => isEraser({ pointerType: 'pen', button, buttons })
+  expect(pen(0, 1)).toBe(false)
+  expect(pen(-1, 0)).toBe(false)
+  expect(pen(0, 3)).toBe(true) // 누른 채 대기
+  expect(pen(2, 2)).toBe(true) // 옆 버튼
+  expect(pen(5, 32)).toBe(true) // 지우개 끝
+  expect(isEraser({ pointerType: 'mouse', button: 2, buttons: 2 })).toBe(false)
+})
+test('지우개로 시작한 획은 지우개 획이다', () => {
+  const s = createSession()
+  s.down({ ...ev(1, 'pen', 0, 0), erase: true }); s.move(ev(1, 'pen', 9, 9))
+  expect(s.erasing()).toBe(true)
+  s.up(ev(1, 'pen', 9, 9))
+  s.down(ev(1, 'pen', 0, 0))
+  expect(s.erasing()).toBe(false)
+})
+test('attach는 칸 크기를 기준으로 페이지 좌표를 만든다', () => {
+  class Canvas extends EventTarget {
+    getBoundingClientRect() { return { left: 10, top: 20, width: 550 } }
+    setPointerCapture() {}
+  }
+  const canvas = new Canvas()
+  const fire = (type: string, x: number, y: number, buttons: number) => {
+    const e = new Event(type, { cancelable: true })
+    Object.assign(e, { pointerId: 1, pointerType: 'pen', button: 0, buttons, clientX: x, clientY: y, pressure: 0.5, tiltX: 0, tiltY: 0 })
+    canvas.dispatchEvent(e)
+  }
+  const s = createSession()
+  attach(canvas as unknown as HTMLCanvasElement, s, () => {}, () => 55)
+  fire('pointerdown', 120, 75, 3)
+  expect(s.erasing()).toBe(true)
+  fire('pointerup', 175, 130, 0)
+  expect(s.strokes()[0].map(p => [p.x, p.y])).toEqual([[200, 100], [300, 200]])
+})
+test('색을 고르면 연필과 볼펜에 쓰고, 굵기 배율은 칸 크기와 따로 정한다', () => {
+  const draw = (kind: 'pencil' | 'ballpoint', look?: { color?: string; nib?: number }) => {
+    const r = recorder()
+    drawStroke(r.ctx, line, kind, 0.5, 0, look)
+    return r.ctx as unknown as { strokeStyle: string; fillStyle: string; lineWidth: number }
+  }
+  expect(draw('ballpoint', { color: '#c62828' }).strokeStyle).toBe('#c62828')
+  expect(draw('pencil', { color: '#2e7d32' }).fillStyle).toBe('#2e7d32')
+  expect(draw('ballpoint').strokeStyle).toBe('#1a2a6c')
+  expect(draw('ballpoint', { nib: 3 }).lineWidth).toBeCloseTo(3.6)
+  expect(draw('ballpoint').lineWidth).toBeCloseTo(0.6)
 })

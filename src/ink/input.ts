@@ -1,13 +1,19 @@
 import type { Point, Stroke, XY } from '../types.ts'
 
 /** x, y는 칸 좌표 */
-export type PenEvent = { id: number; type: 'pen' | 'touch' | 'mouse'; x: number; y: number; pressure: number; tiltX: number; tiltY: number; t: number }
+export type PenEvent = { id: number; type: 'pen' | 'touch' | 'mouse'; x: number; y: number; pressure: number; tiltX: number; tiltY: number; t: number; erase?: boolean }
+
+/** 펜의 옆 버튼(2)이나 지우개 끝(32). 기기와 브라우저가 알려줄 때만 동작한다. */
+export function isEraser(e: { pointerType: string; button: number; buttons: number }): boolean {
+  return e.pointerType === 'pen' && (e.button === 2 || e.button === 5 || (e.buttons & 34) !== 0)
+}
 
 export type Session = ReturnType<typeof createSession>
 
 export function createSession() {
   let done: Stroke[] = []
   let active: { id: number; type: PenEvent['type']; stroke: Stroke } | null = null
+  let erase = false
   // 펜을 한 번이라도 본 뒤의 손 터치는 손바닥으로 본다
   let penSeen = false
 
@@ -39,6 +45,7 @@ export function createSession() {
       }
       if (active || (e.type === 'touch' && penSeen)) return
       active = { id: e.id, type: e.type, stroke: [point(e)] }
+      erase = e.erase === true
     },
     move(e: PenEvent) {
       if (e.type === 'pen') penSeen = true
@@ -62,6 +69,8 @@ export function createSession() {
     },
     strokes: (): Stroke[] => [...done],
     current: (): Stroke | null => active?.stroke ?? null,
+    /** 마지막으로 시작한 획이 지우개였는가 */
+    erasing: () => erase,
   }
 }
 
@@ -69,10 +78,12 @@ export function toCell(clientX: number, clientY: number, rect: { left: number; t
   return [((clientX - rect.left) * 100) / rect.width, ((clientY - rect.top) * 100) / rect.width]
 }
 
-export function attach(canvas: HTMLCanvasElement, session: Session, onChange: () => void): () => void {
+/** cellPx를 주면 좌표는 그 크기를 100으로 본 페이지 좌표, 없으면 캔버스 너비가 100 */
+export function attach(canvas: HTMLCanvasElement, session: Session, onChange: () => void, cellPx?: () => number): () => void {
   const convert = (e: PointerEvent): PenEvent => {
-    const [x, y] = toCell(e.clientX, e.clientY, canvas.getBoundingClientRect())
-    return { id: e.pointerId, type: e.pointerType as PenEvent['type'], x, y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, t: e.timeStamp }
+    const rect = canvas.getBoundingClientRect()
+    const [x, y] = toCell(e.clientX, e.clientY, cellPx ? { left: rect.left, top: rect.top, width: cellPx() } : rect)
+    return { id: e.pointerId, type: e.pointerType as PenEvent['type'], x, y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, t: e.timeStamp, erase: isEraser(e) }
   }
   const handlers: Record<string, (e: PointerEvent) => void> = {
     pointerdown(e) {
