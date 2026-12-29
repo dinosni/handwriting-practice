@@ -1,4 +1,5 @@
 import { getGlyph } from '../data/glyphs.ts'
+import { colorPopup } from './color-popup.ts'
 import { enFontOf, FONTS, fontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { drawStroke, INK_COLORS, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
@@ -312,6 +313,15 @@ export function pageScreen(root: HTMLElement, { text, lang, note, learn, session
     root.append(popup.node)
   }
 
+  function openColors() {
+    popup = colorPopup(store.settings().color, color => {
+      eraser = false
+      store.saveSettings({ ...store.settings(), color })
+      render()
+    }, closePopup)
+    root.append(popup.node)
+  }
+
   function check() {
     if (!paper.ready()) {
       notice = '글꼴을 아직 불러오지 못했어요.'
@@ -455,6 +465,11 @@ export function pageScreen(root: HTMLElement, { text, lang, note, learn, session
         swatch.setAttribute('aria-label', name)
         return swatch
       }
+      // 다섯 색에 없는 색을 쓰는 중이면 단추가 그 색이 된다
+      const own = !INK_COLORS.some(c => c.value === settings.color)
+      const more = button('', openColors, `color more ${!eraser && own ? 'on' : ''}`)
+      if (own) more.style.background = settings.color
+      more.setAttribute('aria-label', '색 더 고르기')
       const size = (label: string, step: -1 | 1) => {
         const control = button(label, () => setCell(step))
         control.disabled = cell === CELL_SIZES[step < 0 ? 0 : CELL_SIZES.length - 1]
@@ -483,7 +498,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, learn, session
           : []),
         h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, name)),
           button('지우개', () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
-        h('div', { className: 'group' }, ...INK_COLORS.map(color)),
+        h('div', { className: 'group' }, ...INK_COLORS.map(color), more),
         h('div', { className: 'group' }, thickness('펜 가늘게', -1), nib, thickness('펜 굵게', 1)),
         h('div', { className: 'group' },
           button('되돌리기', () => (ink().undo(), paintInk())),

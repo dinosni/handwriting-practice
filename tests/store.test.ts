@@ -90,3 +90,10 @@ test('채점 엄격도는 고르기 전에는 단계를 따르고, 고르면 단
   expect((['child', 'elementary', 'secondary', 'adult'] as const).map(audience => strictness({ ...base, audience }))).toEqual(['child', 'child', 'teen', 'general'])
   expect(strictness({ ...base, audience: 'child', strict: 'general' })).toBe('general')
 })
+
+test('스펙트럼에서 고른 색은 다시 열어도 남는다', () => {
+  const storage = memory()
+  const store = createStore(storage)
+  store.saveSettings({ ...store.settings(), color: '#12ab34' })
+  expect(createStore(storage).settings().color).toBe('#12ab34')
+})

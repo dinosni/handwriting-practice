@@ -1,5 +1,6 @@
 import { AUDIENCES, STRICTNESS, type Audience } from './audience.ts'
 import { enFontOf, fontOf, type EnFontId, type FontId } from './fonts.ts'
+import { isHex } from './ink/color.ts'
 import { INK_COLORS, PEN_WIDTHS, PENS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
@@ -37,7 +38,7 @@ export function createStore(storage: Storage | null) {
     strict: STRICTNESS.find(s => s.id === saved.strict)?.id ?? DEFAULTS.strict,
     leftHanded: saved.leftHanded === true,
     pen: PENS.find(p => p.id === saved.pen)?.id ?? DEFAULTS.pen,
-    color: INK_COLORS.some(c => c.value === saved.color) ? saved.color! : DEFAULTS.color,
+    color: isHex(saved.color) ? saved.color : DEFAULTS.color,
     cell: CELL_SIZES.includes(saved.cell as number) ? saved.cell! : DEFAULTS.cell,
     includeDone: saved.includeDone === true,
     font: fontOf(saved.font).id,
