@@ -4,6 +4,8 @@ import { attach, createSession } from '../ink/input.ts'
 import { drawStroke, type PenKind } from '../ink/pens.ts'
 import { advance, type Stage } from '../practice/stages.ts'
 import { createStore } from '../store.ts'
+import { testPanel } from '../testmode/panel.ts'
+import { createRecorder, LABELS, type Label } from '../testmode/records.ts'
 import type { Level, Stroke } from '../types.ts'
 import { animate, drawGrid, drawTemplate } from './guide.ts'
 
@@ -32,6 +34,11 @@ export function startApp(root: HTMLElement) {
   // 세션은 하나만 만든다: 펜을 쓰는 사람이라는 사실이 글자를 바꿔도 유지된다
   const session = createSession()
   let leave = () => {}
+  // 주소에 ?test=1이 있으면 획을 모으는 시험 모드
+  const testing = new URLSearchParams(location.search).has('test')
+  const recorder = createRecorder(testing ? safeStorage() : null)
+  let tester = ''
+  let label: Label = 'good'
 
   function show(...nodes: Node[]) {
     leave()
@@ -54,16 +61,29 @@ export function startApp(root: HTMLElement) {
     const mastered = new Set(store.mastered())
     show(
       h('header', {}, h('h1', {}, '손글씨 연습'), settingsBar()),
+      ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
       h('p', {}, '연습할 글자를 고르세요. ★는 혼자 쓰기까지 통과한 글자예요.'),
       h('div', { className: 'chars' },
-        ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => practice(c)))),
+        ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
     )
+  }
+
+  function open(char: string) {
+    if (testing && !tester) {
+      window.alert('시험자 별명을 먼저 적어 주세요.')
+      return
+    }
+    practice(char)
   }
 
   function practice(char: string) {
     const glyph = getGlyph(char)
     const settings = store.settings()
-    let stage: Stage = 'watch'
+    // 시험 모드는 본보기를 옆에 두고 쓰는 단계에 머문다
+    let stage: Stage = testing ? 'copy' : 'watch'
+    // 획이 하나인 글자는 획순을 틀릴 수 없다
+    const labels = (Object.keys(LABELS) as Label[]).filter(l => l !== 'order' || glyph.layouts[0].strokes.length > 1)
+    if (!labels.includes(label)) label = 'good'
     let result: GradeResult | null = null
     let animation: ReturnType<typeof animate> | null = null
     let hideName = 0
@@ -166,7 +186,24 @@ export function startApp(root: HTMLElement) {
           render()
         }, currentPen() === value ? 'on' : '')
 
-      if (stage === 'done') {
+      if (testing) {
+        const next = GLYPH_CHARS[(GLYPH_CHARS.indexOf(char) + 1) % GLYPH_CHARS.length]
+        tools.replaceChildren(
+          h('div', { className: 'group' }, ...labels.map(l => {
+            const choice = button(LABELS[l], () => ((label = l), render()), label === l ? 'on' : '')
+            // 채점한 뒤에는 방식을 바꿀 수 없다
+            choice.disabled = !!result
+            return choice
+          })),
+          ...(result
+            ? [button('저장', save, 'main'), button('버리기', () => go('copy'))]
+            : [
+                button('지우기', () => (session.clear(), paintInk())),
+                button('다 썼어요', check, 'main'),
+                button(`다음 글자 (${next})`, () => practice(next)),
+              ]),
+        )
+      } else if (stage === 'done') {
         const next = GLYPH_CHARS[(GLYPH_CHARS.indexOf(char) + 1) % GLYPH_CHARS.length]
         tools.replaceChildren(button(`다음 글자 (${next})`, () => practice(next), 'main'))
       } else if (stage === 'watch') {
@@ -204,6 +241,12 @@ export function startApp(root: HTMLElement) {
       if (stage === 'watch') playOrder()
     }
 
+    function save() {
+      const stored = recorder.add({ char, level: store.settings().level, tester, label, strokes: session.strokes(), at: new Date().toISOString() })
+      go('copy')
+      say(stored ? `저장했어요 (${recorder.all().length}개)` : '저장 공간이 가득 찼어요. 목록에서 파일로 저장해 주세요.')
+    }
+
     function check() {
       stopAnimation()
       const graded = grade(session.strokes(), glyph, store.settings().level)
@@ -213,7 +256,7 @@ export function startApp(root: HTMLElement) {
         return
       }
       result = graded
-      if (graded.passed && stage === 'blank') store.markMastered(char)
+      if (graded.passed && stage === 'blank' && !testing) store.markMastered(char)
       say(graded.passed ? '✓ 잘 썼어요' : '✕ 다시 해 봐요', graded.feedback.map(i => i.message), graded.passed ? 'pass' : 'fail')
       paintGuide()
       render()

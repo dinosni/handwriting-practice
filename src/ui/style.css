@@ -25,6 +25,10 @@ aside { width: 260px; flex: none; display: flex; flex-direction: column; gap: 10
 .message p { margin: 6px 0; }
 .message.pass strong { color: #2e7d32; }
 .message.fail strong { color: #c62828; }
+.test { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 2px dashed #1a2a6c; border-radius: 10px; }
+.test p { width: 100%; margin: 0; }
+input { font: inherit; min-height: 48px; padding: 8px 12px; border: 1px solid #c9c2b6; border-radius: 10px; }
+button:disabled { opacity: 0.5; }
 .tools { display: flex; flex-direction: column; gap: 8px; }
 .tools .group button { flex: 1; }
 .board { position: relative; width: min(calc(100vw - 308px), calc(100dvh - 100px)); aspect-ratio: 1; flex: none; background: #fff;
