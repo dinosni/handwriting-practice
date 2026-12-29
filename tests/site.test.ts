@@ -71,3 +71,8 @@ test('사이트 이름은 필사, 손글씨 연습이다', () => {
 test('개인정보처리방침은 넣어 둔 글이 브라우저에 저장된다고 밝힌다', () => {
   expect(read('public/privacy.html')).toContain('넣어 두기')
 })
+
+test('공개하는 파일의 저장소·사이트 주소는 dinosni 계정이다', () => {
+  for (const file of ['README.md', ...INFO_PAGES.map(p => `public/${p.file}`)]) for (const [, user] of read(file).matchAll(/(?:github\.com\/|https:\/\/)([\w-]+)(?=\/handwriting-practice|\.github\.io)/g)) expect(user, file).toBe('dinosni')
+  expect(read('public/contact.html')).toContain('https://github.com/dinosni/handwriting-practice/issues')
+})
