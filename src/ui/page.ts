@@ -8,7 +8,7 @@ import type { Mode } from '../page/layout.ts'
 import type { Box } from '../page/lines.ts'
 import { cellSize, CELL_SIZES, stepCell } from '../page/size.ts'
 import { pageSummary } from '../page/summary.ts'
-import type { createStore } from '../store.ts'
+import { strictness, type createStore } from '../store.ts'
 import { LABELS, type createRecorder, type Label } from '../testmode/records.ts'
 import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
@@ -311,7 +311,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
       return
     }
     const compared = paper.judges(mode)
-    const graded: Map<number, Mark> = compared ? paper.judge(cells(), ink(), store.settings().level) : new Map()
+    const graded: Map<number, Mark> = compared ? paper.judge(cells(), ink(), strictness(store.settings())) : new Map()
     if (compared ? !graded.size : !writeCells().some(c => ink().of(c.key).length)) {
       notice = '글자를 써 주세요.'
       renderMessage()
@@ -341,7 +341,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
       // 획이 하나인 글자는 획순을 틀릴 수 없다
       if (testing!.label() === 'order' && getGlyph(c.char).layouts[0].strokes.length < 2) continue
       stored = testing!.recorder.add({
-        char: c.char, level: store.settings().level, tester: testing!.tester,
+        char: c.char, level: strictness(store.settings()), tester: testing!.tester,
         label: testing!.label(), strokes: ink().of(c.key), at: new Date().toISOString(),
       }) && stored
       saved++

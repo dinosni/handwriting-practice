@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createStore } from '../src/store.ts'
+import { createStore, strictness } from '../src/store.ts'
 
 const memory = () => {
   const data = new Map<string, string>()
@@ -7,15 +7,15 @@ const memory = () => {
 }
 
 test('기본 설정', () => {
-  expect(createStore(null).settings()).toEqual({ level: 'general', leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
+  expect(createStore(null).settings()).toEqual({ audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
 })
 test('설정과 익힌 글자는 다시 열어도 남는다', () => {
   const storage = memory()
   const first = createStore(storage)
-  first.saveSettings({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
+  first.saveSettings({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
   first.markMastered('가'); first.markMastered('가')
   const second = createStore(storage)
-  expect(second.settings()).toEqual({ level: 'teen', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
+  expect(second.settings()).toEqual({ audience: 'secondary', strict: 'child', leftHanded: true, pen: 'ballpoint', color: '#c62828', cell: 65, includeDone: false, font: 'basic', width: 1.8, lang: 'en', fontEn: 'playwrite' })
   expect(second.mastered()).toEqual(['가'])
 })
 test('깨진 저장값이나 저장 실패에도 동작', () => {
@@ -26,14 +26,14 @@ test('깨진 저장값이나 저장 실패에도 동작', () => {
   expect(s.mastered()).toEqual(['가'])
 })
 test('모양이 다른 저장값은 버린다', () => {
-  const odd = { getItem: () => '{"level":"x"}', setItem: () => {} } as unknown as Storage
+  const odd = { getItem: () => '{"level":"x","audience":"y","strict":"z"}', setItem: () => {} } as unknown as Storage
   const s = createStore(odd)
-  expect(s.settings().level).toBe('general')
+  expect(s.settings()).toMatchObject({ audience: 'adult', strict: null })
   expect(s.mastered()).toEqual([])
 })
 test('1단계에 저장한 설정은 그대로 읽히고, 모르는 색과 칸 크기는 기본값', () => {
   const read = (json: string) => createStore({ getItem: (k: string) => k === 'settings' ? json : null, setItem: () => {} } as unknown as Storage).settings()
-  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ level: 'child', leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
+  expect(read('{"level":"child","leftHanded":true,"pen":"ballpoint"}')).toEqual({ audience: 'child', strict: null, leftHanded: true, pen: 'ballpoint', color: '#222222', cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' })
   expect(read('{"color":"url(x)","cell":9999}')).toMatchObject({ color: '#222222', cell: null, includeDone: false })
 })
 
@@ -78,4 +78,15 @@ test('펜 굵기는 정해 둔 단계만 받아들인다', () => {
     return createStore(storage).settings().width
   }
   expect([read(2.4), read(100), read('1.8'), read(undefined)]).toEqual([2.4, 1, 1, 1])
+})
+
+test('단계를 나누기 전에 저장한 수준은 가까운 단계로 읽는다', () => {
+  const audience = (level: string) => createStore({ getItem: (k: string) => k === 'settings' ? `{"level":"${level}"}` : null, setItem: () => {} } as unknown as Storage).settings().audience
+  expect([audience('child'), audience('teen'), audience('general')]).toEqual(['child', 'secondary', 'adult'])
+})
+
+test('채점 엄격도는 고르기 전에는 단계를 따르고, 고르면 단계를 바꿔도 남는다', () => {
+  const base = createStore(null).settings()
+  expect((['child', 'elementary', 'secondary', 'adult'] as const).map(audience => strictness({ ...base, audience }))).toEqual(['child', 'child', 'teen', 'general'])
+  expect(strictness({ ...base, audience: 'child', strict: 'general' })).toBe('general')
 })

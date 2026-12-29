@@ -4,10 +4,10 @@ import { createSession } from '../ink/input.ts'
 import { EN_FONTS, enFontOf, FONTS, fontOf } from '../fonts.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
-import { createStore } from '../store.ts'
+import { createStore, strictness } from '../store.ts'
 import { testPanel } from '../testmode/panel.ts'
 import { createRecorder, type Label } from '../testmode/records.ts'
-import type { Level } from '../types.ts'
+import { AUDIENCES, STRICTNESS } from '../audience.ts'
 import { button, h } from './dom.ts'
 import { pageScreen } from './page.ts'
 import { penCheckScreen } from './pen-check.ts'
@@ -44,16 +44,19 @@ export function startApp(root: HTMLElement) {
 
   function settingsBar(): HTMLElement {
     const settings = store.settings()
-    const level = (value: Level, label: string) =>
-      // 수준을 바꾸면 칸 크기도 그 수준의 기본값으로 돌아간다
-      button(label, () => (store.saveSettings({ ...store.settings(), level: value, cell: null }), list()), settings.level === value ? 'on' : '')
+    // 단계를 바꾸면 칸 크기도 그 단계의 기본값으로 돌아간다. 직접 고른 채점 엄격도는 남는다
+    const audiences = AUDIENCES.map(a =>
+      button(a.name, () => (store.saveSettings({ ...store.settings(), audience: a.id, cell: null }), list()), settings.audience === a.id ? 'on' : ''))
+    const strict = STRICTNESS.map(s =>
+      button(s.name, () => (store.saveSettings({ ...store.settings(), strict: s.id }), list()), strictness(settings) === s.id ? 'on' : ''))
     const hand = (value: boolean, label: string) =>
       button(label, () => (store.saveSettings({ ...store.settings(), leftHanded: value }), list()), settings.leftHanded === value ? 'on' : '')
     const language = (value: 'ko' | 'en', label: string) =>
       button(label, () => (store.saveSettings({ ...store.settings(), lang: value }), list()), settings.lang === value ? 'on' : '')
     return h('div', { className: 'settings' },
       ...(testing ? [] : [h('div', { className: 'group' }, language('ko', '한글'), language('en', 'English'))]),
-      h('div', { className: 'group' }, level('child', '아동'), level('teen', '청소년'), level('general', '성인')),
+      h('div', { className: 'group' }, ...audiences),
+      h('div', { className: 'group' }, h('span', { className: 'label' }, '채점'), ...strict),
       h('div', { className: 'group' }, hand(false, '오른손잡이'), hand(true, '왼손잡이')))
   }
 

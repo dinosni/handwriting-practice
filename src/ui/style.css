@@ -14,6 +14,7 @@ button.on { background: #e8eaf6; border-color: #1a2a6c; font-weight: bold; }
 button.main { background: #1a2a6c; border-color: #1a2a6c; color: #fff; }
 .settings, .group { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings { gap: 16px; }
+.settings .label { align-self: center; color: #555; }
 
 .chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .chars button { min-height: 72px; font-size: 1.6rem; }

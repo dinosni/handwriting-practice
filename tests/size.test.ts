@@ -4,10 +4,11 @@ import { INK_COLORS } from '../src/ink/pens.ts'
 import { CELL_SIZES, cellSize, stepCell } from '../src/page/size.ts'
 
 test('수준마다 기본 칸 크기가 다르고, 고른 크기가 우선한다', () => {
-  expect(cellSize({ level: 'child', cell: null })).toBe(80)
-  expect(cellSize({ level: 'teen', cell: null })).toBe(65)
-  expect(cellSize({ level: 'general', cell: null })).toBe(55)
-  expect(cellSize({ level: 'child', cell: 45 })).toBe(45)
+  expect(cellSize({ audience: 'child', cell: null })).toBe(80)
+  expect(cellSize({ audience: 'elementary', cell: null })).toBe(65)
+  expect(cellSize({ audience: 'secondary', cell: null })).toBe(55)
+  expect(cellSize({ audience: 'adult', cell: null })).toBe(55)
+  expect(cellSize({ audience: 'child', cell: 45 })).toBe(45)
 })
 test('칸 크기는 한 단계씩 바뀌고 끝에서 멈춘다', () => {
   expect(CELL_SIZES).toEqual([45, 55, 65, 80, 100])

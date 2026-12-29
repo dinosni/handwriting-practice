@@ -1,11 +1,16 @@
+import { AUDIENCES, STRICTNESS, type Audience } from './audience.ts'
 import { enFontOf, fontOf, type EnFontId, type FontId } from './fonts.ts'
 import { INK_COLORS, PEN_WIDTHS, PENS, type PenKind } from './ink/pens.ts'
 import { CELL_SIZES } from './page/size.ts'
 import type { Level } from './types.ts'
 
-export type Settings = { level: Level; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en'; fontEn: EnFontId }
+/** strict가 null이면 단계에 맞는 엄격도를 쓴다 */
+export type Settings = { audience: Audience; strict: Level | null; leftHanded: boolean; pen: PenKind; color: string; cell: number | null; includeDone: boolean; font: FontId; width: number; lang: 'ko' | 'en'; fontEn: EnFontId }
 
-const DEFAULTS: Settings = { level: 'general', leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' }
+export const strictness = ({ audience, strict }: Pick<Settings, 'audience' | 'strict'>): Level =>
+  strict ?? AUDIENCES.find(a => a.id === audience)!.strict
+
+const DEFAULTS: Settings = { audience: 'adult', strict: null, leftHanded: false, pen: 'pencil', color: INK_COLORS[0].value, cell: null, includeDone: false, font: 'basic', width: 1, lang: 'ko', fontEn: 'andika' }
 
 /** 저장이 막혀 있어도 이번 화면에서는 동작하도록 메모리에도 보관한다 */
 export function createStore(storage: Storage | null) {
@@ -24,9 +29,12 @@ export function createStore(storage: Storage | null) {
     }
   }
 
-  const saved = (read('settings') ?? {}) as Partial<Settings>
+  // 단계를 나누기 전에는 level(아동·청소년·성인)을 저장했다
+  const saved = (read('settings') ?? {}) as Partial<Settings> & { level?: unknown }
+  const before: Audience | undefined = saved.level === 'child' ? 'child' : saved.level === 'teen' ? 'secondary' : undefined
   let settings: Settings = {
-    level: saved.level === 'child' || saved.level === 'teen' ? saved.level : DEFAULTS.level,
+    audience: AUDIENCES.find(a => a.id === saved.audience)?.id ?? before ?? DEFAULTS.audience,
+    strict: STRICTNESS.find(s => s.id === saved.strict)?.id ?? DEFAULTS.strict,
     leftHanded: saved.leftHanded === true,
     pen: PENS.find(p => p.id === saved.pen)?.id ?? DEFAULTS.pen,
     color: INK_COLORS.some(c => c.value === saved.color) ? saved.color! : DEFAULTS.color,
