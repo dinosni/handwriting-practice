@@ -34,6 +34,12 @@ export function markers(strokes: XY[][]): XY[] {
   return placed
 }
 
+/** 번호를 붙일 획. 획이 많으면 번호가 글자를 덮으므로 지금 쓰는 획만 붙인다. */
+export function numbered(total: number, shown: number): number[] {
+  const all = Array.from({ length: shown }, (_, i) => i)
+  return total > 8 ? all.slice(-1) : all
+}
+
 /** 원고지 칸: 테두리와 점선 십자 */
 export function drawGrid(ctx: CanvasRenderingContext2D, size: number) {
   ctx.clearRect(0, 0, size, size)
@@ -112,7 +118,7 @@ export function animate(ctx: CanvasRenderingContext2D, layout: Layout, size: num
     drawGrid(ctx, size)
     drawLines(ctx, layout.strokes, size, '#333333', 0.1)
     drawLines(ctx, strokes, size, '#1a2a6c', 1)
-    strokes.forEach((_, i) => drawStart(ctx, starts[i], i + 1, size))
+    for (const i of numbered(layout.strokes.length, strokes.length)) drawStart(ctx, starts[i], i + 1, size)
     if (clock < total) frame = requestAnimationFrame(step)
     else finish()
   }

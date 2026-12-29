@@ -1,7 +1,9 @@
 import { GLYPH_CHARS, getGlyph, type Layout } from '../data/glyphs.ts'
+import { WORDS } from '../data/words.ts'
 import { grade, type GradeResult } from '../grade/grade.ts'
 import { attach, createSession } from '../ink/input.ts'
 import { drawStroke, type PenKind } from '../ink/pens.ts'
+import { phrase, syllables } from '../practice/input-text.ts'
 import { advance, type Stage } from '../practice/stages.ts'
 import { createStore } from '../store.ts'
 import { testPanel } from '../testmode/panel.ts'
@@ -10,6 +12,10 @@ import type { Level, Stroke } from '../types.ts'
 import { animate, drawGrid, drawTemplate } from './guide.ts'
 
 type Child = Node | string | null
+
+/** 이어서 연습할 글자들. text가 있으면 낱말이라 끝에서 목록으로 돌아가고, 없으면 돌아가며 계속한다. */
+type Queue = { chars: string[]; text?: string }
+const LETTERS: Queue = { chars: GLYPH_CHARS }
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]) {
   const node = Object.assign(document.createElement(tag), props)
@@ -39,6 +45,8 @@ export function startApp(root: HTMLElement) {
   const recorder = createRecorder(testing ? safeStorage() : null)
   let tester = ''
   let label: Label = 'good'
+  // 직접 입력한 말은 저장하지 않고 이 화면에만 남긴다
+  let typed = ''
 
   function show(...nodes: Node[]) {
     leave()
@@ -62,22 +70,72 @@ export function startApp(root: HTMLElement) {
     show(
       h('header', {}, h('h1', {}, '손글씨 연습'), settingsBar()),
       ...(testing ? [testPanel(recorder, tester, name => (tester = name), list)] : []),
-      h('p', {}, '연습할 글자를 고르세요. ★는 혼자 쓰기까지 통과한 글자예요.'),
+      h('p', {}, '연습할 낱말이나 글자를 고르세요. ★는 혼자 쓰기까지 통과했다는 뜻이에요.'),
+      h('h2', {}, '낱말'),
+      h('div', { className: 'words' },
+        ...WORDS.map(w => {
+          const done = syllables(w.text).every(c => mastered.has(c))
+          return h('button', { type: 'button', onclick: () => openText(w.text) },
+            h('small', {}, w.theme), done ? `${w.text} ★` : w.text)
+        })),
+      h('h2', {}, '직접 입력'),
+      textForm(),
+      h('h2', {}, '자모와 글자'),
       h('div', { className: 'chars' },
-        ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
+        ...GLYPH_CHARS.map((c, i) => button(mastered.has(c) ? `${c} ★` : c, () => open(LETTERS, i)))),
     )
   }
 
-  function open(char: string) {
+  function textForm(): HTMLElement {
+    // autocomplete 타입이 너무 커서 h()의 속성으로 넘기지 않는다
+    const input = document.createElement('input')
+    input.value = typed
+    input.placeholder = '이름이나 쓰고 싶은 말'
+    input.setAttribute('autocomplete', 'off')
+    input.setAttribute('aria-label', '연습할 말')
+    input.oninput = () => (typed = input.value)
+    const error = h('p', { className: 'error' })
+    error.setAttribute('role', 'alert')
+    return h('form', {
+      className: 'text',
+      onsubmit: (e: SubmitEvent) => {
+        e.preventDefault()
+        if (syllables(input.value).length) openText(input.value)
+        else error.textContent = '한글 글자를 적어 주세요.'
+      },
+    }, input, h('button', { type: 'submit' }, '연습하기'), error)
+  }
+
+  function openText(text: string) {
+    open({ chars: syllables(text), text: phrase(text) }, 0)
+  }
+
+  function open(queue: Queue, index: number) {
     if (testing && !tester) {
       window.alert('시험자 별명을 먼저 적어 주세요.')
       return
     }
-    practice(char)
+    practice(queue, index)
   }
 
-  function practice(char: string) {
+  /** 낱말 전체를 보이고 지금 글자를 강조한다 */
+  function phraseLine(text: string, index: number, hide: boolean): Node[] {
+    const current = text.replaceAll(' ', '')[index]
+    let at = 0
+    return [...text].map(c => {
+      if (c === ' ') return document.createTextNode(' ')
+      // 혼자 쓰기에서는 같은 글자를 모두 가린다
+      return h('span', { className: at++ === index ? 'on' : '' }, hide && c === current ? '□' : c)
+    })
+  }
+
+  function practice(queue: Queue, index: number) {
+    const char = queue.chars[index]
     const glyph = getGlyph(char)
+    const next = queue.text ? index + 1 : (index + 1) % queue.chars.length
+    const nextChar = queue.chars[next]
+    const goNext = (className = '') =>
+      nextChar ? button(`다음 글자 (${nextChar})`, () => practice(queue, next), className) : button('목록으로', list, className)
     const settings = store.settings()
     // 시험 모드는 본보기를 옆에 두고 쓰는 단계에 머문다
     let stage: Stage = testing ? 'copy' : 'watch'
@@ -94,6 +152,7 @@ export function startApp(root: HTMLElement) {
     const board = h('div', { className: 'board' }, ...layers)
     const model = h('canvas', { className: 'model' })
     const name = h('div', { className: 'name' })
+    const line = h('div', { className: 'phrase' })
     const stages = h('ol', { className: 'stages' })
     const tools = h('div', { className: 'tools' })
     const message = h('div', { className: 'message' })
@@ -177,7 +236,20 @@ export function startApp(root: HTMLElement) {
 
       clearTimeout(hideName)
       name.textContent = stage === 'blank' ? char : stage === 'copy' ? '' : `'${char}'`
-      if (stage === 'blank' && !result) hideName = window.setTimeout(() => (name.textContent = '?'), 2000)
+      const showLine = (hide: boolean) => {
+        if (!queue.text) return
+        line.replaceChildren(...phraseLine(queue.text, index, hide))
+        // 긴 말은 지금 글자가 보이도록 옆으로 옮긴다
+        const on = line.querySelector<HTMLElement>('.on')
+        if (on) line.scrollLeft = on.offsetLeft - line.offsetLeft - line.clientWidth / 2
+      }
+      showLine(false)
+      if (stage === 'blank' && !result) {
+        hideName = window.setTimeout(() => {
+          name.textContent = '?'
+          showLine(true)
+        }, 2000)
+      }
 
       const pen = (value: PenKind, label: string) =>
         button(label, () => {
@@ -187,7 +259,6 @@ export function startApp(root: HTMLElement) {
         }, currentPen() === value ? 'on' : '')
 
       if (testing) {
-        const next = GLYPH_CHARS[(GLYPH_CHARS.indexOf(char) + 1) % GLYPH_CHARS.length]
         tools.replaceChildren(
           h('div', { className: 'group' }, ...labels.map(l => {
             const choice = button(LABELS[l], () => ((label = l), render()), label === l ? 'on' : '')
@@ -200,12 +271,11 @@ export function startApp(root: HTMLElement) {
             : [
                 button('지우기', () => (session.clear(), paintInk())),
                 button('다 썼어요', check, 'main'),
-                button(`다음 글자 (${next})`, () => practice(next)),
+                goNext(),
               ]),
         )
       } else if (stage === 'done') {
-        const next = GLYPH_CHARS[(GLYPH_CHARS.indexOf(char) + 1) % GLYPH_CHARS.length]
-        tools.replaceChildren(button(`다음 글자 (${next})`, () => practice(next), 'main'))
+        tools.replaceChildren(goNext('main'))
       } else if (stage === 'watch') {
         tools.replaceChildren(button('다시 보기', playOrder), button('따라 쓰기', () => go('trace'), 'main'))
       } else if (result) {
@@ -263,7 +333,7 @@ export function startApp(root: HTMLElement) {
     }
 
     show(
-      h('header', {}, button('← 목록', list), stages),
+      h('header', {}, button('← 목록', list), line, stages),
       h('main', { className: `practice ${settings.leftHanded ? 'left' : ''}` },
         h('aside', {}, name, model, message, tools),
         board),
