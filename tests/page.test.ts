@@ -1,0 +1,113 @@
+import { expect, test } from 'vitest'
+import { getGlyph, hasGlyph } from '../src/data/glyphs.ts'
+import { gradePage, passedChars } from '../src/page/grade-page.ts'
+import { createInk, placeStroke, touches } from '../src/page/ink.ts'
+import { layoutPages, type Cell } from '../src/page/layout.ts'
+import { pageSummary } from '../src/page/summary.ts'
+import type { Stroke, XY } from '../src/types.ts'
+import { scale, shift, write } from './helpers.ts'
+
+const at = (page: Cell[], row: number, col: number) => page.find(c => c.row === row && c.col === col)!
+const rowText = (page: Cell[], row: number, cols: number) => Array.from({ length: cols }, (_, col) => at(page, row, col).char || '·').join('')
+
+test('짧은 말은 통째로 반복해 한 쪽을 채운다', () => {
+  const [page, ...rest] = layoutPages('아침 햇살', 7, 2, 'trace')
+  expect(rest).toHaveLength(0)
+  expect(page).toHaveLength(14)
+  // 원고지처럼 이어 쓰고, 다 들어가지 않는 세 번째 반복은 쓰지 않는다
+  expect([0, 1].map(r => rowText(page, r, 7))).toEqual(['아침·햇살·아', '침·햇살···'])
+  expect(new Set(page.map(c => c.key)).size).toBe(14)
+})
+test('줄 맨 앞의 띄어쓰기는 칸을 쓰지 않는다', () => {
+  const [page] = layoutPages('가나 다라', 2, 4, 'trace')
+  expect([0, 1, 2, 3].map(r => rowText(page, r, 2))).toEqual(['가나', '다라', '가나', '다라'])
+})
+test('긴 글은 한 번만 쓰고 여러 쪽으로 나눈다', () => {
+  const pages = layoutPages('가나다라마바사', 3, 2, 'trace')
+  expect(pages.map(p => [rowText(p, 0, 3), rowText(p, 1, 3)])).toEqual([['가나다', '라마바'], ['사··', '···']])
+})
+test('한 글자는 모든 칸에 반복한다', () => {
+  const [page, ...rest] = layoutPages('ㄱ', 4, 2, 'trace')
+  expect(rest).toHaveLength(0)
+  expect(page.filter(c => c.char === 'ㄱ')).toHaveLength(8)
+})
+test('보고 쓰기는 본보기 줄 아래에 쓰는 줄이 온다', () => {
+  const [page] = layoutPages('가나', 2, 5, 'copy')
+  expect([0, 1, 2, 3].map(r => at(page, r, 0).kind)).toEqual(['model', 'write', 'model', 'write'])
+  expect(at(page, 1, 1)).toMatchObject({ kind: 'write', char: '나' })
+  expect(at(page, 4, 0)).toMatchObject({ kind: 'write', char: '' })
+})
+test('화면을 돌려 칸 수가 바뀌어도 같은 글자는 같은 열쇠', () => {
+  const keys = (cols: number, rows: number) => layoutPages('가나 다라 마바', cols, rows, 'trace').flat()
+    .filter(c => c.char && c.kind === 'write').slice(0, 6).map(c => [c.char, c.key])
+  expect(keys(4, 6)).toEqual(keys(7, 3))
+})
+
+test('획은 가운데가 있는 칸의 좌표로 옮긴다', () => {
+  const stroke: Stroke = [{ x: 190, y: 110, p: 0.5, tilt: 0, t: 0 }, { x: 250, y: 150, p: 0.5, tilt: 0, t: 8 }]
+  const placed = placeStroke(stroke, 4, 3)
+  expect([placed.row, placed.col]).toEqual([1, 2])
+  expect(placed.stroke.map(p => [p.x, p.y])).toEqual([[-10, 10], [50, 50]])
+  expect(placeStroke([{ x: -5, y: 999, p: 0.5, tilt: 0, t: 0 }], 4, 3)).toMatchObject({ row: 2, col: 0 })
+})
+test('지우개는 지나간 자리의 획만 고른다', () => {
+  const line: Stroke = [{ x: 0, y: 0, p: 0.5, tilt: 0, t: 0 }, { x: 100, y: 0, p: 0.5, tilt: 0, t: 8 }]
+  expect(touches(line, [[50, 9]], 10)).toBe(true)
+  expect(touches(line, [[50, 11]], 10)).toBe(false)
+  // 지우개가 빠르게 지나가 점 사이를 건너뛰어도 잡는다
+  expect(touches(line, [[50, -40], [50, 40]], 5)).toBe(true)
+})
+test('되돌리기는 마지막 일 하나를 되돌린다: 쓰기, 지우개 한 번, 전체 지우기', () => {
+  const [a, b, c] = write(getGlyph('가').layouts[0].strokes)
+  const ink = createInk()
+  ink.add(0, a); ink.add(0, b); ink.add(1, c)
+  ink.erase([{ key: 0, stroke: a }], 7)
+  ink.erase([{ key: 1, stroke: c }], 7)
+  expect([ink.of(0), ink.of(1)]).toEqual([[b], []])
+  ink.undo()
+  expect([ink.of(0), ink.of(1)]).toEqual([[a, b], [c]])
+  ink.clear([0, 1])
+  expect(ink.of(0)).toEqual([])
+  ink.undo()
+  expect(ink.of(0)).toEqual([a, b])
+  ink.undo()
+  expect([ink.of(0), ink.of(1)]).toEqual([[a, b], []])
+})
+
+test('글자가 있고 획이 있는 쓰기 칸만 채점한다', () => {
+  expect([hasGlyph('가'), hasGlyph('ㄱ'), hasGlyph('.'), hasGlyph('A'), hasGlyph('')]).toEqual([true, true, false, false, false])
+  const [page] = layoutPages('가. 나', 4, 1, 'trace')
+  const ink = createInk()
+  const keys = page.map(c => c.key)
+  for (const s of write(getGlyph('가').layouts[0].strokes)) ink.add(keys[0], s)
+  ink.add(keys[1], write([[[10, 10], [60, 60]]])[0]) // 마침표 칸
+  ink.add(keys[2], write([[[10, 10], [60, 60]]])[0]) // 빈칸
+  const results = gradePage(page, ink, 'general')
+  expect([...results.keys()]).toEqual([keys[0]])
+  expect(results.get(keys[0])!.passed).toBe(true)
+  expect(passedChars(page, results)).toEqual(['가'])
+})
+test('같은 글자를 한 번이라도 틀리면 통과한 글자가 아니다', () => {
+  const [page] = layoutPages('ㅣ', 2, 1, 'blank')
+  const ink = createInk()
+  ink.add(page[0].key, write(getGlyph('ㅣ').layouts[0].strokes)[0])
+  ink.add(page[1].key, write([[[10, 50], [90, 50]]])[0])
+  expect(passedChars(page, gradePage(page, ink, 'general'))).toEqual([])
+})
+
+const written = (char: string, change: (s: XY[][]) => XY[][] = s => s) => {
+  const template = getGlyph(char).layouts[0].strokes
+  return { user: change(template), template }
+}
+test('고르게 쓰면 페이지 평가는 비어 있다', () => {
+  expect(pageSummary([...'가나다소'].map(c => written(c)))).toEqual([])
+})
+test('크기가 들쭉날쭉하거나 높낮이가 다르면 알려준다', () => {
+  const sizes = [...'가나다소'].map((c, i) => written(c, s => scale(s, i % 2 ? 0.7 : 1.1)))
+  expect(pageSummary(sizes)).toEqual(['글자 크기가 들쭉날쭉해요. 칸마다 비슷한 크기로 써 보세요.'])
+  const lines = [...'가나다소'].map((c, i) => written(c, s => shift(s, 0, i % 2 ? 9 : -9)))
+  expect(pageSummary(lines)).toEqual(['글자 높낮이가 고르지 않아요. 칸 가운데에 맞춰 써 보세요.'])
+})
+test('네 글자 미만이면 페이지 평가를 하지 않는다', () => {
+  expect(pageSummary([written('가', s => scale(s, 0.5)), written('나')])).toEqual([])
+})

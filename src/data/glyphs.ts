@@ -48,6 +48,11 @@ function build(char: string, list: Piece[], alternate: boolean): Layout {
   return { strokes, parts }
 }
 
+/** 획 데이터가 있어 채점할 수 있는 글자 */
+export function hasGlyph(char: string): boolean {
+  return isSyllable(char) || SINGLES.includes(char)
+}
+
 export function getGlyph(char: string): Glyph {
   const list: Piece[] | undefined =
     TUNED[char] ??
