@@ -110,6 +110,7 @@ export const TEXT: Record<string, [string, string]> = {
   '문학': ['Literature', '文学'],
   '물건': ['Things', '物'],
   '사자성어': ['Four-character idioms', '四字熟語'],
+  '조언': ['Advice', '助言'],
   '생활': ['Daily living', '生活'],
   '소개': ['Introductions', '紹介'],
   '속담·명언': ['Proverbs and quotes', 'ことわざ・名言'],

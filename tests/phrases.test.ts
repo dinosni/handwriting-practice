@@ -51,7 +51,7 @@ test('완료 표시는 번호로 남으므로 처음 문구의 번호를 바꾸�
   const text = (id: string) => PHRASES.find(p => p.id === id)!.text
   expect(text('K001')).toBe('티끌 모아 태산')
   expect(text('K011').startsWith('산허리는 온통')).toBe(true)
-  expect(text('K026').startsWith('회의 결과를')).toBe(true)
+  expect(text('K027')).toBe('유비무환')
 })
 test('낱말은 짧고 짧은 글은 문장보다 길다', () => {
   for (const p of PHRASES) {
@@ -149,7 +149,8 @@ test('일본어 처음 문구는 문구모음과 같다', () => {
     // 일상 표는 셋째 칸이 테마
     return [{ id: cells[0], text: /^[가-힣]+$/.test(cells[2]) ? cells[3] : cells[2] }]
   })
-  expect(original).toHaveLength(23)
+  // 중고등·성인에서 뺀 업무·편지 글 다섯 개는 표에서도 지웠다
+  expect(original).toHaveLength(18)
   const ids = new Set(original.map(p => p.id))
   expect(JAPANESE.filter(p => ids.has(p.id)).map(({ id, text }) => ({ id, text }))).toEqual(original)
 })
@@ -187,4 +188,18 @@ test('아동·초등 글에는 직장 말과 어른의 편지 말투가 없다',
   expect(found(PHRASES, /퇴근|출근|업무|결재|회의록|바랍니다|바쁘시|보내 주신|일마다/)).toEqual([])
   expect(found(ENGLISH, /hope you are doing well|invoice|deadline|sincerely/i)).toEqual([])
   expect(found(JAPANESE, /お世話になって|貴社|弊社|拝啓|敬具|申し上げ/)).toEqual([])
+})
+
+test('중고등·성인에는 일상·생활·업무·자연·편지 글이 없다', () => {
+  for (const list of [PHRASES, ENGLISH, JAPANESE])
+    expect(list.filter(p => (p.audience === 'secondary' || p.audience === 'adult') && /일상|생활|업무|자연|편지/.test(p.theme)).map(p => p.id)).toEqual([])
+})
+test('그 자리는 명언과 조언이 채운다', () => {
+  for (const list of [PHRASES, ENGLISH, JAPANESE])
+    for (const audience of ['secondary', 'adult'])
+      for (const level of ['sentence', 'passage']) {
+        const pool = list.filter(p => p.audience === audience && p.level === level)
+        const wise = pool.filter(p => ['속담·명언', '명언', '조언'].includes(p.theme))
+        expect(wise.length / pool.length, `${audience} ${level}`).toBeGreaterThanOrEqual(0.4)
+      }
 })
