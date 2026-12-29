@@ -26,5 +26,5 @@ test('ㅈ·ㅊ은 대체 필순이 있다', () => {
   expect(getGlyph('ㅊ').layouts[1].strokes).toHaveLength(4)
 })
 test('없는 글자는 오류', () => {
-  expect(() => getGlyph('뷁')).toThrow()
+  expect(() => getGlyph('A')).toThrow()
 })
