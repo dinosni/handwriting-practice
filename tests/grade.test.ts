@@ -77,3 +77,17 @@ test('안내는 최대 2개, 고칠 점이 먼저', () => {
   expect(r.feedback).toHaveLength(2)
   expect(r.feedback.every(i => i.kind === 'fix')).toBe(true)
 })
+
+test('짧은 획이 반대쪽에 있으면 다른 글자다', () => {
+  for (const [target, wrote] of [['아', '어'], ['가', '거'], ['개', '게'], ['ㅏ', 'ㅓ']]) {
+    for (const level of ['general', 'child'] as const) {
+      const r = grade(write(t(wrote)), getGlyph(target), level)
+      expect([target, level, r.passed, r.issues.some(i => i.code === 'shape')]).toEqual([target, level, false, true])
+    }
+  }
+})
+test('짧은 획이 세로획을 조금 넘어가도 같은 글자다', () => {
+  const [a, b, tick] = t('가')
+  const crossing = tick.map(([x, y]) => [x - 5, y] as XY)
+  expect(codes('가', [a, b, crossing], 'child')).toEqual([])
+})

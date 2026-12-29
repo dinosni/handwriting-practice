@@ -2,7 +2,7 @@ import type { Glyph, Layout, Part } from '../data/glyphs.ts'
 import type { Level, Stroke, XY } from '../types.ts'
 import { bbox, pathLength, resample } from './geometry.ts'
 import { matchStrokes, type Match } from './match.ts'
-import { MIN_STROKE, THRESHOLDS } from './thresholds.ts'
+import { MIN_STROKE, SIDES, THRESHOLDS } from './thresholds.ts'
 
 /** 선언 순서가 안내 우선순위다 */
 const ORDER = ['empty', 'strokeCount', 'proportion', 'shape', 'size', 'position', 'tilt', 'strokeOrder', 'strokeDirection'] as const
@@ -44,6 +44,20 @@ function measureTilt(user: XY[][], layout: Layout, match: Match): number {
     if (Math.abs(difference) < 45) differences.push(difference)
   })
   return differences.length ? differences.reduce((a, b) => a + b, 0) / differences.length : 0
+}
+
+/** 획 가운데 점의 좌우나 위아래 순서가 본보기와 반대인 쌍이 있는가. 두 목록은 같은 순서로 짝지어져 있다. */
+function swapped(user: XY[][], template: XY[][]): boolean {
+  const center = (s: XY[]): XY => {
+    const points = resample(s, 16)
+    return [points.reduce((a, p) => a + p[0], 0) / points.length, points.reduce((a, p) => a + p[1], 0) / points.length]
+  }
+  const u = user.map(center)
+  const t = template.map(center)
+  return t.some((a, i) => t.some((b, j) => j > i && [0, 1].some(axis => {
+    const gap = b[axis] - a[axis]
+    return Math.abs(gap) >= SIDES.template && (u[j][axis] - u[i][axis]) * Math.sign(gap) < -SIDES.user
+  })))
 }
 
 /** 획수가 다를 때 쓰는 점구름 거리: 양방향 평균 최근접 거리 */
@@ -131,9 +145,13 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
     .flatMap(part => dist.slice(part.from, part.to).map((d, k) => ({ d, part, index: part.from + k })))
   const mean = checked.reduce((a, c) => a + c.d, 0) / (checked.length || 1)
   const worst = checked.reduce<(typeof checked)[number] | undefined>((a, c) => (!a || c.d > a.d ? c : a), undefined)
-  const badShape = !!worst && (mean > limit.shape || worst.d > limit.shape * 1.6)
+  const turned = layout.parts.find(part =>
+    !flagged.has(part) && swapped(order.slice(part.from, part.to).map(j => aligned[j]), layout.strokes.slice(part.from, part.to)))
+  const far = !!worst && (mean > limit.shape || worst.d > limit.shape * 1.6)
+  const badShape = far || !!turned
   if (badShape) {
-    const name = worst.part.label === '자모' ? '' : `${worst.part.label} ${worst.part.jamo}의 `
+    const part = turned ?? worst!.part
+    const name = part.label === '자모' ? '' : `${part.label} ${part.jamo}의 `
     issues.push(fix('shape', `${name}모양을 본보기와 비교해 보세요.`))
   }
 
