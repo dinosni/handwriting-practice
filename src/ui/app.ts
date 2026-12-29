@@ -207,7 +207,7 @@ export function startApp(root: HTMLElement) {
       store,
       testing: testing ? { tester, recorder, label: () => label, setLabel: next => (label = next) } : null,
       lesson: source && !testing
-        ? { done: store.done().includes(source.id), complete: () => store.markDone(source.id), next: () => start(source.level, source.id) }
+        ? { done: store.done().includes(source.id), complete: () => store.markDone(source.id), reopen: () => store.clearDone([source.id]), next: () => start(source.level, source.id) }
         : null,
       onExit: list,
     })

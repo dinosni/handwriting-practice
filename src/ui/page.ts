@@ -30,7 +30,7 @@ export type PageOptions = {
   /** 시험 모드에서 획을 모을 때만 */
   testing: { tester: string; recorder: ReturnType<typeof createRecorder>; label: () => Label; setLabel(label: Label): void } | null
   /** 문구를 연습할 때: 완료 표시와 다음 글. 직접 입력과 글자 연습에는 없다 */
-  lesson: { done: boolean; complete(): void; next(): void } | null
+  lesson: { done: boolean; complete(): void; reopen(): void; next(): void } | null
   onExit(): void
 }
 
@@ -351,6 +351,18 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
     renderMessage()
   }
 
+  /** 판정과 상관없이 완료 표시를 직접 달거나 뗀다 */
+  function toggleDone() {
+    if (everDone) {
+      lesson!.reopen()
+      completed = everDone = false
+    } else {
+      lesson!.complete()
+      everDone = true
+    }
+    render()
+  }
+
   function renderSource() {
     const value = paper.shown(pages, page)
     const covered = mode === 'blank' && hidden && !results
@@ -384,7 +396,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
           h('p', {}, results.size
             ? `${results.size}${paper.count} 중 ${passed}${paper.count}을 잘 썼어요. ${paper.count}을 누르면 고칠 점이 보여요.`
             : paper.noJudge),
-          ...(left > 0 && results.size
+          ...(left > 0 && results.size && !everDone
             ? [h('p', {}, `${paper.left(left)} ${pages.length > 1 ? '쪽마다 ' : ''}다 쓰고 '다 썼어요'를 누르면 ✓ 완료 표시가 돼요.`)]
             : []),
           ...summary.map(s => h('p', {}, s)))
@@ -487,7 +499,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, session, store
       }
       pager.append(turn('◀', page - 1), h('span', {}, `${page + 1} / ${pages.length}쪽`), turn('▶', page + 1))
     }
-    if (lesson) pager.append(button('다른 글', lesson.next))
+    if (lesson) pager.append(button(everDone ? '완료 해제' : '완료 표시', toggleDone), button('다른 글', lesson.next))
     renderSource()
     renderMessage()
   }
