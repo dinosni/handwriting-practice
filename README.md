@@ -71,4 +71,7 @@ npm run build
 
 ## 배포
 
-`main` 브랜치에 push하면 `.github/workflows/deploy.yml`이 테스트와 빌드를 거쳐 GitHub Pages에 올립니다. 저장소 Settings → Pages → Source를 `GitHub Actions`로 한 번 바꿔야 합니다. 주소는 `https://<계정>.github.io/<저장소>/`입니다.
+`main` 브랜치에 push하면 `.github/workflows/deploy.yml`이 테스트와 빌드를 거쳐 GitHub Pages에 올립니다. 저장소 Settings → Pages → Source를 `GitHub Actions`로 한 번 바꿔야 합니다. 
+
+- 접속 주소: https://dinosni.github.io/handwriting-practice/
+- 저장소: https://github.com/dinosni/handwriting-practice (2026-12-29 첫 배포, Source 설정 완료)
