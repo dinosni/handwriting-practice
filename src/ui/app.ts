@@ -36,6 +36,7 @@ export function startApp(root: HTMLElement) {
   let typed = ''
   // 글 직접 고르기를 펼쳐 두었는가, 목록에 한 번 보여줄 말
   let browsing = false
+  const openLengths = new Set<PhraseLevel>()
   let notice = ''
 
   function settingsBar(): HTMLElement {
@@ -127,13 +128,18 @@ export function startApp(root: HTMLElement) {
   function browse(done: Set<string>, star: (text: string) => string): HTMLElement {
     const details = h('details', { open: browsing },
       h('summary', {}, '글 직접 고르기'),
-      ...LENGTHS.flatMap(([length, title]) => [
-        h('h2', {}, title),
-        h('div', { className: `phrases ${length}` },
-          ...PHRASES.filter(p => p.level === length).map(p =>
-            h('button', { type: 'button', onclick: () => open(p.text, p), className: done.has(p.id) ? 'done' : '' },
-              h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme), h('span', {}, p.text + star(p.text))))),
-      ]))
+      // 글이 많아서 길이별로 따로 펼친다
+      ...LENGTHS.map(([length, title]) => {
+        const pool = PHRASES.filter(p => p.level === length)
+        const group = h('details', { open: openLengths.has(length) },
+          h('summary', {}, `${title} ${pool.length}개`),
+          h('div', { className: `phrases ${length}` },
+            ...pool.map(p =>
+              h('button', { type: 'button', onclick: () => open(p.text, p), className: done.has(p.id) ? 'done' : '' },
+                h('small', {}, done.has(p.id) ? `✓ 완료 · ${p.theme}` : p.theme), h('span', {}, p.text + star(p.text))))))
+        group.ontoggle = () => (group.open ? openLengths.add(length) : openLengths.delete(length))
+        return group
+      }))
     details.ontoggle = () => (browsing = details.open)
     return details
   }

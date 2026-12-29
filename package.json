@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "evaluate": "node scripts/evaluate.ts"
+    "evaluate": "node scripts/evaluate.ts",
+    "phrases": "node scripts/phrases.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
