@@ -31,6 +31,8 @@ export const JAMO = {
   'ㅈ': [s('15,15 85,15 55,50 10,90'), s('52,53 90,90')],
   'ㅊ': [s('38,2 62,2'), s('15,22 85,22 55,55 10,92'), s('52,58 90,92')],
   'ㅋ': [s('12,15 85,15 75,90'), s('14,50 80,50')],
+  'ㅋ.side': [s('10,12 90,12 85,45 60,75 25,100'), s('14,48 84,48')],
+  'ㅋ.top': [s('12,15 85,15 85,90'), s('14,50 85,50')],
   'ㅌ': [s('18,12 85,12'), s('18,48 80,48'), s('18,12 18,88 90,88')],
   'ㅍ': [s('12,15 88,15'), s('35,15 35,85'), s('65,15 65,85'), s('8,85 92,85')],
   'ㅎ': [s('40,5 60,5'), s('15,27 85,27'), circle(50, 69, 25)],
@@ -44,6 +46,14 @@ export const JAMO = {
   'ㅠ': [roof, s('35,40 35,90'), s('65,40 65,90')],
   'ㅡ': [s('0,50 100,50')],
   'ㅣ': [s('50,0 50,100')],
+  'ㅐ': [s('30,5 30,95'), s('30,50 70,50'), s('70,0 70,100')],
+  'ㅒ': [s('30,5 30,95'), s('30,35 70,35'), s('30,65 70,65'), s('70,0 70,100')],
+  'ㅔ': [s('10,50 40,50'), s('40,5 40,95'), s('70,0 70,100')],
+  'ㅖ': [s('10,35 40,35'), s('10,65 40,65'), s('40,5 40,95'), s('70,0 70,100')],
+  // 겹모음의 세로 부분. ㅓ·ㅔ의 짧은 획은 ㅜ 아래에 온다.
+  'ㅐ.mixed': [s('40,5 40,95'), s('40,50 70,50'), s('70,0 70,100')],
+  'ㅓ.mixed': [s('25,82 60,82'), post],
+  'ㅔ.mixed': [s('5,82 40,82'), s('40,5 40,95'), s('70,0 70,100')],
 } satisfies Record<string, XY[][]>
 
 export type JamoKey = keyof typeof JAMO
@@ -52,4 +62,31 @@ export type JamoKey = keyof typeof JAMO
 export const ALTERNATES: Partial<Record<JamoKey, XY[][]>> = {
   'ㅈ': [s('15,15 85,15'), s('50,15 40,55 10,90'), s('48,45 90,90')],
   'ㅊ': [s('38,2 62,2'), s('15,22 85,22'), s('50,22 40,60 10,92'), s('48,52 90,92')],
+}
+
+/** 자모 두 개를 좌우로 붙여 만드는 쌍자음·겹받침 */
+const PAIRS: Record<string, string> = {
+  'ㄲ': 'ㄱㄱ', 'ㄸ': 'ㄷㄷ', 'ㅃ': 'ㅂㅂ', 'ㅆ': 'ㅅㅅ', 'ㅉ': 'ㅈㅈ',
+  'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ',
+  'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ',
+}
+
+/** 왼쪽 자모를 다 쓰고 오른쪽을 쓴다 */
+export function pair(left: XY[][], right: XY[][]): XY[][] {
+  const half = (strokes: XY[][], from: number): XY[][] => strokes.map(stroke => stroke.map(([x, y]) => [from + x * 0.48, y]))
+  return [...half(left, 0), ...half(right, 52)]
+}
+
+/** 위치: 세로모음 옆(side), 가로모음 위·받침(top), 겹모음의 세로 부분(mixed) */
+export type Variant = 'side' | 'top' | 'mixed'
+
+export function jamoStrokes(jamo: string, variant?: Variant, alternate = false): XY[][] {
+  if (PAIRS[jamo]) {
+    const [left, right] = [...PAIRS[jamo]].map(part => jamoStrokes(part, variant, alternate))
+    return pair(left, right)
+  }
+  const shapes: Record<string, XY[][] | undefined> = JAMO
+  const strokes = (alternate ? ALTERNATES[jamo as JamoKey] : undefined) ?? shapes[`${jamo}.${variant}`] ?? shapes[jamo]
+  if (!strokes) throw new Error(`획 데이터가 없는 자모: ${jamo}`)
+  return strokes
 }
