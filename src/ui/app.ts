@@ -6,6 +6,7 @@ import { isJapanese } from '../page/chars.ts'
 import { loadFontCss } from '../font-css.ts'
 import { k, setUiLang, t, type UiLang } from '../i18n.ts'
 import { EN_FONTS, EN_GROUPS, enFontOf, FONTS, fontOf, JA_FONTS, JA_GROUPS, jaFontOf, KO_GROUPS } from '../fonts.ts'
+import { ALPHABET } from '../practice/alphabet.ts'
 import { phrase, syllables } from '../practice/input-text.ts'
 import { pickNext } from '../practice/pick.ts'
 import { createStore, strictness } from '../store.ts'
@@ -108,6 +109,13 @@ export function startApp(root: HTMLElement) {
         h('h2', {}, t('자모와 글자')),
         h('div', { className: 'chars' },
           ...GLYPH_CHARS.map(c => button(mastered.has(c) ? `${c} ★` : c, () => open(c)))),
+      ] : []),
+      ...(lang() === 'en' ? [
+        h('h2', {}, t('알파벳')),
+        ...ALPHABET.flatMap(([name, letters]) => [
+          h('h3', {}, t(name)),
+          h('div', { className: 'chars' }, ...letters.map(c => h('button', { type: 'button', lang: 'en', onclick: () => open(c) }, c))),
+        ]),
       ] : []),
       ...(lang() === 'ja' ? [
         h('h2', {}, t('가나')),

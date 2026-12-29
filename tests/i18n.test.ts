@@ -15,7 +15,7 @@ afterEach(() => setUiLang('ko'))
 /** 메뉴와 안내 문구를 만드는 파일. 여기의 한글은 모두 t()나 k()를 거쳐야 한다 */
 const FILES = [
   'ui/app', 'ui/page', 'ui/paper', 'ui/learn-popup', 'ui/color-popup', 'ui/strokes-popup', 'ui/pen-check',
-  'grade/grade', 'page/trace', 'page/summary', 'ink/pen-log', 'testmode/panel',
+  'practice/alphabet', 'grade/grade', 'page/trace', 'page/summary', 'ink/pen-log', 'testmode/panel',
 ]
 /** 어느 화면 언어에서도 그대로 두는 말: 연습 언어의 이름과 글꼴 견본, 한국어 문장에만 붙는 조사 */
 const AS_IS = ["'한글'", "'한국어'", "'가나다'", "'한'", "'가' : '이'"]
