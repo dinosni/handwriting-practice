@@ -1,4 +1,5 @@
 import type { Layout } from '../data/glyphs.ts'
+import { LINES } from '../data/letters.ts'
 import { pathLength } from '../grade/geometry.ts'
 import type { XY } from '../types.ts'
 
@@ -54,6 +55,22 @@ export function drawGrid(ctx: CanvasRenderingContext2D, size: number) {
   ctx.moveTo(0, size / 2)
   ctx.lineTo(size, size / 2)
   ctx.stroke()
+  ctx.restore()
+}
+
+/** 영어 획순 보기의 4선 */
+export function drawLetterLines(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.clearRect(0, 0, size, size)
+  ctx.save()
+  ctx.lineWidth = Math.max(1, size / 300)
+  for (const [y, color, dash] of [[LINES.top, '#b9c4dd', 0], [LINES.mid, '#b9c4dd', 1], [LINES.base, '#d98c8c', 0], [LINES.bottom, '#b9c4dd', 0]] as const) {
+    ctx.strokeStyle = color
+    ctx.setLineDash(dash ? [size / 60, size / 60] : [])
+    ctx.beginPath()
+    ctx.moveTo(0, (y * size) / 100)
+    ctx.lineTo(size, (y * size) / 100)
+    ctx.stroke()
+  }
   ctx.restore()
 }
 
@@ -128,11 +145,11 @@ function drawStart(ctx: CanvasRenderingContext2D, [x, y]: XY, number: number, si
   ctx.restore()
 }
 
-export function animate(ctx: CanvasRenderingContext2D, layout: Layout, size: number): { done: Promise<void>; stop(): void } {
+export function animate(ctx: CanvasRenderingContext2D, all: XY[][], size: number, paper: (ctx: CanvasRenderingContext2D, size: number) => void = drawGrid): { done: Promise<void>; stop(): void } {
   const SPEED = 60 // 칸 단위/초
   const PAUSE = 18 // 획 사이 쉼 (길이로 환산)
-  const lengths = layout.strokes.map(pathLength)
-  const starts = markers(layout.strokes)
+  const lengths = all.map(pathLength)
+  const starts = markers(all)
   const total = lengths.reduce((a, b) => a + b + PAUSE, 0)
   let frame = 0
   let start: number | undefined
@@ -149,11 +166,11 @@ export function animate(ctx: CanvasRenderingContext2D, layout: Layout, size: num
       shown += Math.min(length, Math.max(0, left))
       left -= length + PAUSE
     }
-    const strokes = partial(layout.strokes, shown)
-    drawGrid(ctx, size)
-    drawLines(ctx, layout.strokes, size, '#333333', 0.1)
+    const strokes = partial(all, shown)
+    paper(ctx, size)
+    drawLines(ctx, all, size, '#333333', 0.1)
     drawLines(ctx, strokes, size, '#1a2a6c', 1)
-    for (const i of numbered(layout.strokes.length, strokes.length)) drawStart(ctx, starts[i], i + 1, size)
+    for (const i of numbered(all.length, strokes.length)) drawStart(ctx, starts[i], i + 1, size)
     if (clock < total) frame = requestAnimationFrame(step)
     else finish()
   }

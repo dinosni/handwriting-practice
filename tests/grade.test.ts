@@ -91,3 +91,22 @@ test('짧은 획이 세로획을 조금 넘어가도 같은 글자다', () => {
   const crossing = tick.map(([x, y]) => [x - 5, y] as XY)
   expect(codes('가', [a, b, crossing], 'child')).toEqual([])
 })
+
+test('너그럽게와 보통은 이어 써도 모양이 맞으면 통과하고 획수는 안내만 한다', () => {
+  const [a, b, ...rest] = t('다')
+  const joined = write([[...a, ...b], ...rest])
+  for (const level of ['child', 'teen'] as const) {
+    const r = grade(joined, getGlyph('다'), level)
+    expect([level, r.passed, r.issues.map(i => [i.code, i.kind])]).toEqual([level, true, [['strokeCount', 'advice']]])
+  }
+  expect(grade(joined, getGlyph('다'), 'general').passed).toBe(false)
+})
+test('획을 빠뜨리거나 더 그으면 너그럽게에서도 틀린다', () => {
+  expect(grade(write(t('다').slice(0, -1)), getGlyph('다'), 'child').passed).toBe(false)
+  expect(grade(write(t('갸')), getGlyph('가'), 'child').passed).toBe(false)
+  expect(grade(write(t('각')), getGlyph('가'), 'child').passed).toBe(false)
+})
+test('같은 글씨도 엄격할수록 통과하기 어렵다', () => {
+  const passes = (level: Level) => [0.68, 0.72, 0.78, 0.9].filter(k => grade(write(scale(t('가'), k)), getGlyph('가'), level).passed).length
+  expect([passes('child'), passes('teen'), passes('general')]).toEqual([4, 3, 2])
+})

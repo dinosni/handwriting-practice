@@ -4,7 +4,7 @@ import { k, t } from '../i18n.ts'
 import { enFontOf, FONTS, fontOf, jaFontOf } from '../fonts.ts'
 import { attach, type Session } from '../ink/input.ts'
 import { recolor, selectSlot } from '../ink/palette.ts'
-import { drawStroke, PEN_WIDTHS, PENS, penStyle, stepWidth, type Look, type PenKind } from '../ink/pens.ts'
+import { drawStroke, PENS, penSize, penStyle, type Look, type PenKind } from '../ink/pens.ts'
 import { createVerdicts, passedChars } from '../page/grade-page.ts'
 import { createInk, placeInBoxes, touches, type Ink } from '../page/ink.ts'
 import type { Mode } from '../page/layout.ts'
@@ -21,10 +21,12 @@ import type { Stroke, XY } from '../types.ts'
 import { button, h } from './dom.ts'
 import { drawTemplate } from './guide.ts'
 import { englishPaper, japanesePaper, koreanPaper, type Mark, type Size } from './paper.ts'
+import { filterBar } from './filters.ts'
 import { learnPopup, type Lesson } from './learn-popup.ts'
 import { pdfPopup } from './pdf-popup.ts'
 import { practicePdf } from './print-sheet.ts'
 import { strokesPopup } from './strokes-popup.ts'
+import { widthPopup } from './width-popup.ts'
 
 const MODES: [Mode, string][] = [['trace', k('따라 쓰기')], ['copy', k('보고 쓰기')], ['blank', k('혼자 쓰기')]]
 /** 지우개가 닿는 반경(CSS px) */
@@ -46,7 +48,18 @@ export type PageOptions = {
   /** 시험 모드에서 획을 모을 때만 */
   testing: { tester: string; recorder: ReturnType<typeof createRecorder>; label: () => Label; setLabel(label: Label): void } | null
   /** 문구를 연습할 때: 완료 표시와 다음 글. 직접 입력과 글자 연습에는 없다 */
-  lesson: { done: boolean; complete(): void; reopen(): void; next(): void } | null
+  lesson: {
+    done: boolean
+    complete(): void
+    reopen(): void
+    next(): void
+    /** 그 언어의 모든 글: 테마마다 몇 개인지 센다 */
+    phrases: readonly { theme: string; audience: string }[]
+    /** 지금 글이 고른 테마와 난이도에 맞는가 */
+    fits(): boolean
+    /** 난이도가 바뀌었다: 배경을 그 단계에 맞춘다 */
+    restyle(): void
+  } | null
   onExit(): void
 }
 
@@ -57,9 +70,10 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   const inks: Record<Mode, Ink> = { trace: createInk(), copy: createInk(), blank: createInk() }
   const verdicts: Record<Mode, ReturnType<typeof createVerdicts>> = { trace: createVerdicts(inks.trace), copy: createVerdicts(inks.copy), blank: createVerdicts(inks.blank) }
   // 시험 모드는 획 채점을 재므로 정자만 쓴다
-  const paper = lang === 'en' ? englishPaper(text, enFontOf(store.settings().fontEn))
+  const makePaper = () => (lang === 'en' ? englishPaper(text, enFontOf(store.settings().fontEn))
     : lang === 'ja' ? japanesePaper(text, jaFontOf(store.settings().fontJa), ruby)
-    : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font))
+    : koreanPaper(text, testing ? FONTS[0] : fontOf(store.settings().font)))
+  let paper = makePaper()
   let closed = false
   const device = deviceOf(store.settings().device)
   // 글 듣기. 음성 읽기가 없는 브라우저와 시험 모드에는 단추가 없다
@@ -83,7 +97,6 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   let notice = ''
   let popup: { node: HTMLElement; stop(): void } | null = null
   let hidden = false
-  let peek = 0
   let gesture = 0
   let erased = 0 // 지우개 길에서 이미 살펴본 점의 수
   let drawing: Stroke | null = null
@@ -100,6 +113,26 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   const message = h('div', { className: 'message' })
   message.setAttribute('aria-live', 'polite')
   const pager = h('div', { className: 'pager' })
+  // 연습하는 도중에 테마·난이도·글씨체·채점을 바꾼다. 시험 모드는 조건을 고정한다
+  const filters = testing ? null : filterBar({
+    lang, store,
+    scope: lesson && {
+      phrases: lesson.phrases,
+      onChange(what) {
+        if (what === 'audience') lesson.restyle()
+        // 쓰던 글은 빼앗지 않는다. 아무것도 안 썼고 조건에 안 맞을 때만 바로 다음 글로 간다
+        if (lesson.fits()) return
+        if (!Object.values(inks).some(i => i.written().length)) return lesson.next()
+        notice = t('쓰던 글은 그대로 두었어요. "다른 글"을 누르면 바꾼 조건으로 나와요.')
+        // 엄격도를 직접 고르지 않았으면 난이도를 따라 바뀐다
+        if (results) check()
+        else renderMessage()
+      },
+    },
+    onFont: changeFont,
+    // 채점 결과를 보고 있으면 같은 글씨를 새 기준으로 다시 채점한다
+    onStrict: () => (results ? check() : undefined),
+  })
 
   const ink = () => inks[mode]
   const cells = () => pages[page] ?? []
@@ -291,17 +324,30 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     paint()
   }
 
-  /** 혼자 쓰기: 글을 잠깐 보여주고 가린다 */
-  function reveal() {
-    clearTimeout(peek)
-    hidden = false
-    renderSource()
-    if (mode !== 'blank') return
-    const seconds = Math.max(5, [...paper.shown(pages, page)].length * 0.3)
-    peek = window.setTimeout(() => {
-      hidden = true
-      renderSource()
-    }, seconds * 1000)
+  /** 글꼴을 받아야 하면 받은 뒤 다시 그린다. 그사이 글씨체를 또 바꾸면 앞의 것은 버린다 */
+  function loadPaper() {
+    const mine = paper
+    if (!mine.load) return
+    notice = t('글꼴을 불러오는 중이에요.')
+    renderMessage()
+    mine.load().then(() => {
+      if (closed || paper !== mine) return
+      notice = ''
+      build()
+    }, () => {
+      if (closed || paper !== mine) return
+      notice = t('글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')
+      renderMessage()
+    })
+  }
+
+  /** 쓰던 글씨는 글자마다 그대로 두고 본보기의 글씨체만 바꾼다 */
+  function changeFont() {
+    close()
+    notice = ''
+    paper = makePaper()
+    build()
+    loadPaper()
   }
 
   function setMode(next: Mode) {
@@ -309,8 +355,8 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     notice = ''
     mode = next
     page = 0
+    hidden = false
     build()
-    reveal()
   }
 
   function setCell(step: -1 | 1) {
@@ -340,7 +386,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   }
 
   function openPopup() {
-    popup = strokesPopup(text, closePopup)
+    popup = strokesPopup(text, lang, closePopup)
     root.append(popup.node)
   }
   function closePopup() {
@@ -365,6 +411,19 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       written: written.written().length > 0,
       make: withInk => practicePdf(paper, mode, cell, NIB, withInk ? { ink: written, size, pages, look: s => looks.get(s)! } : null),
       onClose: closePopup,
+    })
+    root.append(popup.node)
+  }
+
+  function openWidth() {
+    const { width, pen, color } = store.settings()
+    popup = widthPopup({
+      width, pen, color, nib: NIB, onClose: closePopup,
+      onChange: next => {
+        eraser = false
+        store.saveSettings({ ...store.settings(), width: next })
+        render()
+      },
     })
     root.append(popup.node)
   }
@@ -441,7 +500,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
     const value = paper.shown(pages, page)
     const covered = mode === 'blank' && hidden && !results
     source.replaceChildren(
-      h('span', { lang }, covered ? paper.hide(value) : value),
+      covered ? h('span', {}, t('글을 가렸어요. "글 보기"를 누르면 다시 보여요.')) : h('span', { lang }, value),
       ...(reading && !covered ? [h('small', {}, reading)] : []),
       ...(note ? [h('small', { lang: 'ko' }, note)] : []))
     source.classList.toggle('done', everDone)
@@ -502,7 +561,6 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
                       ink().clear(ink().written())
                       page = 0
                       build()
-                      reveal()
                     })),
                   ]
                 : []),
@@ -535,22 +593,13 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
         control.disabled = cell === CELL_SIZES[step < 0 ? 0 : CELL_SIZES.length - 1]
         return control
       }
-      const thickness = (label: string, step: -1 | 1) => {
-        const control = button(label, () => {
-          store.saveSettings({ ...store.settings(), width: stepWidth(store.settings().width, step) })
-          render()
-        })
-        control.disabled = settings.width === PEN_WIDTHS[step < 0 ? 0 : PEN_WIDTHS.length - 1]
-        return control
-      }
-      // 지금 펜·색·굵기로 찍히는 점
+      // 지금 펜·색·굵기로 찍히는 점과 굵기 숫자. 누르면 미리 보면서 바꾼다
       const dot = h('i')
-      const nib = h('span', { className: 'nib' }, dot)
+      const nib = button('', openWidth, 'nib')
+      nib.append(h('span', {}, dot), t('굵기 {n}', { n: penSize(settings.width) }))
       const style = penStyle(settings.pen, 0.5, 0, settings.color)
       dot.style.width = dot.style.height = `${style.width * NIB * settings.width}px`
       dot.style.background = style.color
-      nib.setAttribute('role', 'img')
-      nib.setAttribute('aria-label', t('펜 굵기 {n}단계', { n: PEN_WIDTHS.indexOf(settings.width) + 1 }))
       tools.replaceChildren(
         ...(testing
           ? [h('div', { className: 'group' }, ...(Object.keys(LABELS) as Label[]).map(l =>
@@ -559,14 +608,13 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
         h('div', { className: 'group' }, ...PENS.map(({ id, name }) => pen(id, t(name))),
           button(t('지우개'), () => ((eraser = !eraser), render()), eraser ? 'on' : '')),
         h('div', { className: 'group' }, ...settings.colors.map(color), button(t('색 바꾸기'), () => ((eraser = false), openColors(), render()))),
-        h('div', { className: 'group' }, thickness(t('펜 가늘게'), -1), nib, thickness(t('펜 굵게'), 1)),
-        h('div', { className: 'group' },
+        h('div', { className: 'group' }, nib,
           button(t('되돌리기'), () => (ink().undo(), paintInk())),
           button(t('지우기'), () => (ink().clear(inkCells().map(c => c.key)), paintInk()))),
         h('div', { className: 'group' }, size(t('칸 작게'), -1), size(t('칸 크게'), 1)),
         h('div', { className: 'group' },
           // 혼자 쓰기에서는 본보기를 보여주지 않는다
-          mode === 'blank' ? button(t('문장 보기'), reveal) : paper.strokeOrder ? button(t('획순 보기'), openPopup) : null,
+          mode === 'blank' ? button(hidden ? t('글 보기') : t('글 가리기'), () => ((hidden = !hidden), render())) : button(t('획순 보기'), openPopup),
           button(t('다 썼어요'), check, 'main')))
     }
 
@@ -575,7 +623,6 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
       const turn = (label: string, to: number) => {
         const control = button(label, () => {
           show(() => (page = to))
-          reveal()
         })
         control.disabled = to < 0 || to >= pages.length
         return control
@@ -592,7 +639,7 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
 
   root.replaceChildren(
     h('header', {}, button(t('← 목록'), onExit), modes, pager),
-    source,
+    h('div', { className: 'topline' }, filters?.node ?? null, source),
     h('main', { className: `practice ${store.settings().leftHanded ? 'left' : ''}` }, h('aside', {}, tools, message), wrap),
   )
   const detach = attach(live, session, onInput, () => cell)
@@ -627,30 +674,18 @@ export function pageScreen(root: HTMLElement, { text, lang, note, reading, ruby,
   observer.observe(wrap)
   window.addEventListener('resize', relayout)
   session.clear()
-  if (paper.load) notice = t('글꼴을 불러오는 중이에요.')
   render()
   relayout()
-  reveal()
-  if (paper.load) {
-    paper.load().then(() => {
-      if (closed) return
-      notice = ''
-      build()
-    }, () => {
-      if (closed) return
-      notice = t('글꼴을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')
-      renderMessage()
-    })
-  }
+  loadPaper()
   // 자모·글자 하나를 고르면 획순부터 보여준다
-  if (!testing && paper.strokeOrder && [...text].length === 1) openPopup()
+  if (!testing && [...text].length === 1) openPopup()
 
   return () => {
     closed = true
     detach()
     observer.disconnect()
     window.removeEventListener('resize', relayout)
-    clearTimeout(peek)
+    filters?.stop()
     popup?.stop()
     speaker?.stop()
     session.clear()

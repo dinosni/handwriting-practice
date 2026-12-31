@@ -1,4 +1,15 @@
-이 웹페이지에 함께 담은 글꼴의 라이선스
+이 웹페이지에 함께 담은 글꼴과 획순 자료의 라이선스
+
+
+===== KanjiVG (일본어 획순 자료) =====
+
+Copyright (C) 2009-2024 Ulrich Apel. https://kanjivg.tagaini.net
+Creative Commons Attribution-Share Alike 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+가나와 한자의 획을 점으로 줄여 담았습니다(변경함). 줄인 자료도 CC BY-SA 3.0을 따릅니다.
+The stroke data in this site is adapted from KanjiVG (curves reduced to points)
+and is distributed under the same license.
 
 
 ===== gowun-dodum =====

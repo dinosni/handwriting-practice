@@ -17,13 +17,10 @@ export const INK_COLORS = [
   { name: '보라', value: '#6a1b9a' },
 ]
 
-/** 사용자가 고르는 선 굵기 배율. 1이 기본 */
-export const PEN_WIDTHS = [0.6, 0.8, 1, 1.35, 1.8, 2.4]
-
-export function stepWidth(current: number, step: -1 | 1): number {
-  const at = PEN_WIDTHS.indexOf(current)
-  return PEN_WIDTHS[Math.min(PEN_WIDTHS.length - 1, Math.max(0, at + step))]
-}
+/** 사용자가 숫자로 고르는 선 굵기. 저장하는 배율은 그 10분의 1이라 기본 10이 1배다 */
+export const PEN_SIZE = { min: 1, max: 30 }
+export const penSize = (width: number): number => Math.round(width * 10)
+export const widthOf = (size: number): number => Math.min(PEN_SIZE.max, Math.max(PEN_SIZE.min, Math.round(size))) / 10
 
 /** 굵기는 칸 = 100 기준. 펜은 보이는 모양만 바꾸고 채점에는 쓰지 않는다. */
 export function penStyle(kind: PenKind, p: number, tilt: number, color?: string): { width: number; alpha: number; color: string } {

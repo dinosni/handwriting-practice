@@ -7,11 +7,15 @@ export const THRESHOLDS: Record<Level, {
   center: number
   tilt: number
   part: number
+  /** 획을 잇거나 나눠 써서 획수가 이만큼 달라도 모양이 맞으면 통과 */
+  strokes: number
+  /** 획수가 다를 때, 본보기와 쓴 글씨가 서로 이보다 멀리 떨어진 곳이 없어야 한다 */
+  gap: number
 }> = {
-  general: { shape: 8, size: [0.75, 1.25], center: 12, tilt: 8, part: 0.75 },
-  child: { shape: 12, size: [0.65, 1.35], center: 18, tilt: 12, part: 0.65 },
+  general: { shape: 8, size: [0.75, 1.25], center: 12, tilt: 8, part: 0.75, strokes: 0, gap: 0 },
+  child: { shape: 12, size: [0.65, 1.35], center: 18, tilt: 12, part: 0.65, strokes: 9, gap: 8 },
   // 실제 기록이 없어 두 값의 가운데로 둔다
-  teen: { shape: 10, size: [0.7, 1.3], center: 15, tilt: 10, part: 0.7 },
+  teen: { shape: 10, size: [0.7, 1.3], center: 15, tilt: 10, part: 0.7, strokes: 1, gap: 7 },
 }
 
 /**
@@ -36,6 +40,6 @@ export const MIN_STROKE = 2
  */
 export const TRACE: Record<Level, { near: number; reach: number; cover: number; off: number }> = {
   general: { near: 5, reach: 7, cover: 0.8, off: 0.15 },
-  child: { near: 8, reach: 10, cover: 0.65, off: 0.25 },
+  child: { near: 7.5, reach: 9, cover: 0.72, off: 0.22 },
   teen: { near: 6, reach: 8, cover: 0.75, off: 0.2 },
 }

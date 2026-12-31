@@ -18,7 +18,7 @@ test('칸 크기는 한 단계씩 바뀌고 끝에서 멈춘다', () => {
   expect(stepCell(100, 1)).toBe(100)
 })
 test('청소년 기준은 아동과 성인 사이', () => {
-  expect(THRESHOLDS.teen).toEqual({ shape: 10, size: [0.7, 1.3], center: 15, tilt: 10, part: 0.7 })
+  expect(THRESHOLDS.teen).toEqual({ shape: 10, size: [0.7, 1.3], center: 15, tilt: 10, part: 0.7, strokes: 1, gap: 7 })
   expect(THRESHOLDS.child.shape).toBe(12)
   expect(THRESHOLDS.general.shape).toBe(8)
 })

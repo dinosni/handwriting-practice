@@ -71,6 +71,17 @@ function cloudDistance(a: XY[][], b: XY[][]): number {
   return (nearest(pa, pb) + nearest(pb, pa)) / 2
 }
 
+/** 한쪽에만 있는 곳이 얼마나 먼가. 빠뜨린 획이나 더 그은 획이 있으면 크다 */
+function farthest(a: XY[][], b: XY[][]): number {
+  const points = (ss: XY[][]) => ss.flatMap(s => resample(s, Math.max(2, Math.ceil(pathLength(s) / 2) + 1)))
+  const far = (from: XY[], to: XY[], share: number) => {
+    const near = from.map(([x, y]) => Math.min(...to.map(([u, v]) => Math.hypot(x - u, y - v)))).sort((p, q) => p - q)
+    return near[Math.floor((near.length - 1) * share)]
+  }
+  // 본보기의 짧은 획 하나도 빠뜨리면 안 된다. 이어 쓰면 획 사이를 지나는 선이 더 생기므로 쓴 글씨 쪽은 조금 봐준다
+  return Math.max(far(points(b), points(a), 1), far(points(a), points(b), 0.97) * 0.8)
+}
+
 function positionMessage(dx: number, dy: number): string {
   if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? t('글자가 오른쪽으로 치우쳤어요.') : t('글자가 왼쪽으로 치우쳤어요.')
   return dy > 0 ? t('글자가 아래로 치우쳤어요.') : t('글자가 위로 치우쳤어요.')
@@ -115,8 +126,10 @@ export function grade(strokes: Stroke[], glyph: Glyph, level: Level): GradeResul
 
   if (!match) {
     const wanted = glyph.layouts[0].strokes.length
-    issues.push(fix('strokeCount', user.length < wanted ? t('{n}획으로 나눠 써 보세요.', { n: wanted }) : t('{n}획으로 써 보세요.', { n: wanted })))
-    if (cloudDistance(aligned, layout.strokes) > limit.shape) {
+    const counted = Math.min(...glyph.layouts.map(l => Math.abs(l.strokes.length - user.length))) <= limit.strokes
+    const alike = counted && glyph.layouts.some(l => farthest(normalize(user, userBox, bbox(l.strokes)), l.strokes) <= limit.gap)
+    issues.push((alike ? advice : fix)('strokeCount', user.length < wanted ? t('{n}획으로 나눠 써 보세요.', { n: wanted }) : t('{n}획으로 써 보세요.', { n: wanted })))
+    if (!alike && cloudDistance(aligned, layout.strokes) > limit.shape) {
       issues.push(fix('shape', t('모양을 본보기와 비교해 보세요.')))
     }
     return result(issues, layout)

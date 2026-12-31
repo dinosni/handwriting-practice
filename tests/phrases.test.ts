@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { getGlyph } from '../src/data/glyphs.ts'
 import { ENGLISH, JAPANESE, PHRASES, type Phrase } from '../src/data/phrases.ts'
 import { phrase, syllables } from '../src/practice/input-text.ts'
+import { inCategories } from '../src/practice/themes.ts'
 
 /** 문구모음.md의 한글 표. 테마는 바로 위의 ### 제목, 칸은 번호·단계·문구·출처·쓰기 포인트 */
 function collection() {
@@ -27,12 +28,15 @@ test('문구모음의 한글 문구와 글자 하나 다르지 않다', () => {
 const counts = (list: Phrase[]) => (['child', 'elementary', 'secondary', 'adult'] as const).map(audience =>
   (['word', 'sentence', 'passage'] as const).map(level => list.filter(p => p.audience === audience && p.level === level).length))
 
-test('한글은 단계마다 낱말 120, 문장 120, 짧은 글 40', () => {
-  expect(counts(PHRASES)).toEqual(Array(4).fill([120, 120, 40]))
+/** 단계마다 길이별로 적어도 이만큼은 있다 */
+const enough = (list: Phrase[], least: number[]) => counts(list).every(row => row.every((n, i) => n >= least[i]))
+
+test('한글은 단계마다 낱말 120, 문장 120, 짧은 글 40개가 넘게 있다', () => {
+  expect(enough(PHRASES, [120, 120, 40])).toBe(true)
 })
 
-test('영어는 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
-  expect(counts(ENGLISH)).toEqual(Array(4).fill([90, 90, 30]))
+test('영어는 단계마다 낱말 90, 문장 90, 짧은 글 30개가 넘게 있다', () => {
+  expect(enough(ENGLISH, [90, 90, 30])).toBe(true)
 })
 
 test('모든 글에 뜻, 낱말 풀이, 문법이 있다', () => {
@@ -118,8 +122,8 @@ test('영어 문법 설명은 고교 문법 용어로, 국어는 교과 용어�
   expect(PHRASES.filter(p => !KO_TERMS.test(p.grammar)).map(p => p.id)).toEqual([])
 })
 
-test('일본어는 단계마다 낱말 90, 문장 90, 짧은 글 30', () => {
-  expect(counts(JAPANESE)).toEqual(Array(4).fill([90, 90, 30]))
+test('일본어는 단계마다 낱말 90, 문장 90, 짧은 글 30개가 넘게 있다', () => {
+  expect(enough(JAPANESE, [90, 90, 30])).toBe(true)
   expect(new Set(JAPANESE.map(p => p.id)).size).toBe(JAPANESE.length)
   expect(new Set(JAPANESE.map(p => p.text)).size).toBe(JAPANESE.length)
 })
@@ -190,16 +194,13 @@ test('아동·초등 글에는 직장 말과 어른의 편지 말투가 없다',
   expect(found(JAPANESE, /お世話になって|貴社|弊社|拝啓|敬具|申し上げ/)).toEqual([])
 })
 
-test('중고등·성인에는 일상·생활·업무·자연·편지 글이 없다', () => {
+test('중고등·성인에도 일상 글이 있고, 명언과 조언도 넉넉하다', () => {
   for (const list of [PHRASES, ENGLISH, JAPANESE])
-    expect(list.filter(p => (p.audience === 'secondary' || p.audience === 'adult') && /일상|생활|업무|자연|편지/.test(p.theme)).map(p => p.id)).toEqual([])
-})
-test('그 자리는 명언과 조언이 채운다', () => {
-  for (const list of [PHRASES, ENGLISH, JAPANESE])
-    for (const audience of ['secondary', 'adult'])
-      for (const level of ['sentence', 'passage']) {
-        const pool = list.filter(p => p.audience === audience && p.level === level)
-        const wise = pool.filter(p => ['속담·명언', '명언', '조언'].includes(p.theme))
-        expect(wise.length / pool.length, `${audience} ${level}`).toBeGreaterThanOrEqual(0.4)
-      }
+    for (const audience of ['secondary', 'adult']) {
+      const pool = list.filter(p => p.audience === audience && p.level !== 'word')
+      const wise = pool.filter(p => ['속담·명언', '명언', '조언'].includes(p.theme))
+      expect(wise.length / pool.length, audience).toBeGreaterThanOrEqual(0.3)
+      for (const level of ['word', 'sentence', 'passage'])
+        expect(inCategories(list.filter(p => p.audience === audience && p.level === level), ['daily']).length, `${audience} ${level}`).toBeGreaterThanOrEqual(6)
+    }
 })

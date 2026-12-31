@@ -2,7 +2,6 @@ import { getGlyph, hasGlyph, type Layout } from '../data/glyphs.ts'
 import { loadFontCss } from '../font-css.ts'
 import { BASE, fitLines, type EnFontStyle, type FontStyle, type JaFontStyle } from '../fonts.ts'
 import { t } from '../i18n.ts'
-import { isJapanese } from '../page/chars.ts'
 import { charKey, furiganaBoxes, parseRuby, RUBY, type Furigana } from '../page/furigana.ts'
 import { gradePage } from '../page/grade-page.ts'
 import type { Ink } from '../page/ink.ts'
@@ -27,7 +26,6 @@ export type Paper = {
   left(n: number): string
   /** 판정하지 않는 방식일 때 할 말 */
   noJudge: string
-  strokeOrder: boolean
   traceAlpha: number
   /** 안내 글꼴을 받아야 하면 있다 */
   load: (() => Promise<void>) | null
@@ -44,8 +42,6 @@ export type Paper = {
   unjudged(judged: number[]): number
   /** 글 위에 보여줄 말 */
   shown(pages: Box[][], page: number): string
-  /** 혼자 쓰기에서 가린 모양 */
-  hide(text: string): string
 }
 
 const MODEL = '#f6f1e7'
@@ -97,7 +93,6 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
     unit: 'cell',
     left: n => t('아직 판정받지 않은 글자가 {n}개 있어요.', { n }),
     get noJudge() { return t('이 글씨체는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.') },
-    strokeOrder: true,
     traceAlpha: family ? 0.22 : 0.18,
     load: family
       ? async () => {
@@ -130,14 +125,13 @@ export function koreanPaper(text: string, font: FontStyle | JaFontStyle, sample 
     judge: (boxes, ink, level) => (family ? tracePage(boxes, ink, level, painter!.mask) : gradePage(boxes, ink, level)),
     unjudged: judged => unjudged(text, judged),
     shown: (pages, page) => shownText(pages as unknown as Cell[][], page, text),
-    hide: value => [...value].map(c => (hasGlyph(c) || isJapanese(c) ? '□' : c)).join(''),
   }
 }
 
-/** 일본어도 원고지에 쓴다. 획순 데이터가 없어 획순 보기는 없고, 한자를 기준으로 크기를 맞춘다. ruby는 "漢字[かんじ]" 꼴 */
+/** 일본어도 원고지에 쓴다. 획 자료는 획순 보기에만 쓰고 채점은 따라 쓰기로 한다. 한자를 기준으로 크기를 맞춘다. ruby는 "漢字[かんじ]" 꼴 */
 export function japanesePaper(text: string, font: JaFontStyle, ruby?: string): Paper {
   const furigana = ruby ? parseRuby(ruby) : null
-  return { ...koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null, 'ja'), strokeOrder: false }
+  return koreanPaper(text, font, '永', furigana?.groups.length ? furigana : null, 'ja')
 }
 
 export function englishPaper(text: string, font: EnFontStyle): Paper {
@@ -187,7 +181,6 @@ export function englishPaper(text: string, font: EnFontStyle): Paper {
     unit: 'word',
     left: n => t('아직 판정받지 않은 낱말이 {n}개 있어요.', { n }),
     get noJudge() { return t('영어는 따라 쓰기에서만 판정해요. ✓ 완료 표시도 따라 쓰기에서 받을 수 있어요.') },
-    strokeOrder: false,
     traceAlpha: 0.25,
     load,
     ready: () => !!measure,
@@ -235,6 +228,5 @@ export function englishPaper(text: string, font: EnFontStyle): Paper {
     },
     unjudged: judged => unjudgedWords(words.length, judged),
     shown: (pages, page) => (pages.length > 1 ? pages[page].flatMap(b => (b.char ? [b.char] : [])).join(' ') : text),
-    hide: value => value.replace(/[A-Za-z]/g, '□'),
   }
 }
