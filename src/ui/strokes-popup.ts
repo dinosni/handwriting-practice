@@ -36,14 +36,20 @@ export function strokesPopup(text: string, lang: 'ko' | 'en' | 'ja', onClose: ()
     const shape = strokes.get(current)!
     animation = animate(ctx, shape, side, lang === 'en' ? drawLetterLines : drawGrid)
     note.textContent = t('모두 {n}획', { n: shape.length })
-    chips.replaceChildren(...[...strokes.keys()].map(c => button(c, () => ((current = c), play()), c === current ? 'on' : '')))
+  }
+  /** 단추를 다시 만들면 밀어 둔 자리가 처음으로 돌아가므로 표시만 바꾼다 */
+  function choose(c: string, chip: HTMLElement) {
+    current = c
+    for (const other of chips.children) other.classList.toggle('on', other === chip)
+    chip.scrollIntoView({ block: 'nearest', inline: 'center' })
+    play()
   }
   const stop = () => {
     closed = true
     animation?.stop()
   }
   const node = h('div', { className: 'popup' },
-    h('div', { className: 'panel' }, chips, canvas, note,
+    h('div', { className: 'panel strokes' }, chips, canvas, note,
       lang === 'ja' ? h('small', {}, `${t('획순 자료')}: KanjiVG (CC BY-SA 3.0)`) : null,
       h('div', { className: 'group' }, again, button(t('닫기'), () => (stop(), onClose()), 'main'))))
   node.setAttribute('role', 'dialog')
@@ -57,9 +63,12 @@ export function strokesPopup(text: string, lang: 'ko' | 'en' | 'ja', onClose: ()
         note.textContent = t('이 글에는 획순을 보여줄 글자가 없어요.')
         return
       }
-      current = [...strokes.keys()][0]
+      chips.replaceChildren(...[...strokes.keys()].map(c => {
+        const chip = button(c, () => choose(c, chip))
+        return chip
+      }))
       again.disabled = false
-      play()
+      choose([...strokes.keys()][0], chips.children[0] as HTMLElement)
     }, () => {
       note.textContent = t('획순을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')
     })

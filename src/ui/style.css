@@ -87,8 +87,14 @@ pre { overflow-x: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-w
 .choices { display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: center; }
 .choices p { margin: 0; max-width: 360px; }
 .tip { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #c9d0ea; border-radius: 10px; background: #eef0fa; line-height: 1.6; }
-.chips { justify-content: center; max-width: 360px; }
-.chips button { min-width: 48px; }
+/* 획순 창. 글자가 많으면 한 줄에서 옆으로 밀어 고르고, 그림은 남는 높이만큼만 커져 닫기 단추가 늘 보인다 */
+.panel.strokes { width: 420px; gap: 10px; }
+.panel.strokes canvas { width: min(360px, 100vw - 64px, max(100px, 100dvh - 290px)); }
+.panel.strokes p { margin: 0; text-align: center; }
+.chips { flex: none; flex-wrap: nowrap; width: 100%; overflow-x: auto; padding-bottom: 6px; touch-action: pan-x; }
+.chips button { flex: none; min-width: 48px; }
+.chips button:first-child { margin-left: auto; }
+.chips button:last-child { margin-right: auto; }
 
 @media (orientation: portrait) {
   .practice, .practice.left { flex-direction: column; align-items: stretch; }
